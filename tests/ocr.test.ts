@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createWorker, type Worker } from 'tesseract.js'
 import { estimateSkew, readExifOrientation, rotateGray, targetSize, type Gray } from '../src/lib/imagePrep'
-import { cleanOcrPage, isGoodLine } from '../src/lib/ocrText'
+import { cleanOcrPage, dropJunkWords, isGoodLine } from '../src/lib/ocrText'
+import { zipf } from '../src/quiz/frequency'
 import { wordAccuracy } from '../src/lib/wordAccuracy'
 import { makeQuiz } from '../src/quiz/makeQuiz'
 import { readPhotoInNode } from './helpers/ocrNode'
@@ -50,6 +51,27 @@ describe('OCR text clean-up', () => {
   it('keeps real lines and drops unsure ones', () => {
     expect(isGoodLine({ text: 'Green plants make their own food.', confidence: 92 })).toBe(true)
     expect(isGoodLine({ text: 'ae Rae ee', confidence: 35 })).toBe(false)
+  })
+})
+
+describe('OCR word clean-up', () => {
+  const line = (...words: [string, number][]) => {
+    const list = words.map(([text, confidence]) => ({ text, confidence }))
+    return { text: list.map((w) => w.text).join(' '), confidence: 80, words: list }
+  }
+  it('drops letters from the facing page and specks, but keeps the real words', () => {
+    const junk = line(['ow', 87], ['t', 88], ['Ss', 75], ['ity', 44], ['high.', 64], ['They', 96], ['all', 96], ['grinned.', 95])
+    expect(dropJunkWords(junk, zipf).text).toBe('high. They all grinned.')
+    const middle = line(['attitude,', 91], ['Sar', 95], ['Sled', 11], ['¢', 65], ['ne', 50], ['Lance.', 90])
+    expect(dropJunkWords(middle, zipf).text).toBe('attitude, Lance.')
+  })
+  it('keeps rare lesson words, numbers, units and formulas', () => {
+    const lesson = line(['This', 95], ['process', 94], ['is', 96], ['called', 95], ['photosynthesis.', 70])
+    expect(dropJunkWords(lesson, zipf).text).toBe(lesson.text)
+    const facts = line(['Water', 95], ['boils', 93], ['at', 96], ['100', 90], ['°C', 88], ['and', 96], ['CO2', 86], ['is', 96], ['a', 92], ['gas', 91], ['in', 96], ['1947.', 92])
+    expect(dropJunkWords(facts, zipf).text).toBe(facts.text)
+    const units = line(['It', 95], ['is', 96], ['5', 91], ['cm', 90], ['long', 95], ['and', 96], ['the', 96], ['ant', 89], ['ran.', 90])
+    expect(dropJunkWords(units, zipf).text).toBe(units.text)
   })
 })
 

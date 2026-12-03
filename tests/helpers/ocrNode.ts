@@ -5,6 +5,7 @@ import { PNG } from 'pngjs'
 import type { Worker } from 'tesseract.js'
 import { prepareForOcr, readExifOrientation, resizeGray, targetSize, toGray, type Gray } from '../../src/lib/imagePrep'
 import { cleanOcrPage, type OcrParagraph } from '../../src/lib/ocrText'
+import { zipf } from '../../src/quiz/frequency'
 
 /** Turns the pixels the way the EXIF tag says, like a browser does. */
 export function applyOrientation(img: Gray, orientation: number): Gray {
@@ -43,6 +44,6 @@ export async function readPhotoInNode(worker: Worker, path: string, options: { p
   const gray = loadPhoto(path)
   const prepared = options.prepare === false ? { image: gray, skew: 0 } : prepareForOcr(gray)
   const { data } = await worker.recognize(grayToPng(prepared.image), {}, { blocks: true, text: true })
-  const paragraphs: OcrParagraph[] = (data.blocks ?? []).flatMap((block) => block.paragraphs.map((p) => ({ lines: p.lines.map((l) => ({ text: l.text, confidence: l.confidence })) })))
-  return { text: cleanOcrPage(paragraphs) || data.text, rawText: data.text, skew: prepared.skew, prepared: prepared.image }
+  const paragraphs: OcrParagraph[] = (data.blocks ?? []).flatMap((block) => block.paragraphs.map((p) => ({ lines: p.lines.map((l) => ({ text: l.text, confidence: l.confidence, words: l.words.map((w) => ({ text: w.text, confidence: w.confidence })) })) })))
+  return { text: cleanOcrPage(paragraphs, zipf) || data.text, rawText: data.text, skew: prepared.skew, prepared: prepared.image }
 }

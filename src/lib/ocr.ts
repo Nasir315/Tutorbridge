@@ -94,9 +94,11 @@ export async function readPhoto(file: File, onProgress: (stage: OcrStage, progre
     await worker.setParameters({ tessedit_pageseg_mode: '3' as never, user_defined_dpi: '300' })
     const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true })
     const paragraphs: OcrParagraph[] = (data.blocks ?? []).flatMap((block) =>
-      block.paragraphs.map((paragraph) => ({ lines: paragraph.lines.map((line) => ({ text: line.text, confidence: line.confidence })) })),
+      block.paragraphs.map((paragraph) => ({ lines: paragraph.lines.map((line) => ({ text: line.text, confidence: line.confidence, words: line.words.map((word) => ({ text: word.text, confidence: word.confidence })) })) })),
     )
-    const text = cleanOcrPage(paragraphs) || data.text
+    // The word list (also used to rank quiz words) helps tell real short words from specks.
+    const { zipf } = await import('../quiz/frequency')
+    const text = cleanOcrPage(paragraphs, zipf) || data.text
     return { text, confidence: data.confidence }
   } finally {
     await worker.terminate()
