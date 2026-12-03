@@ -4,7 +4,7 @@
   // https://supabase.com/docs/guides/local-development/cli/config
   // A string used to distinguish different Supabase projects on the same host. Defaults to the
   // working directory name when running `supabase init`.
-  "project_id": "workspace",
+  "project_id": "tutorbridge",
 
   "api": {
     "enabled": true,
@@ -450,7 +450,8 @@
   },
 
   "functions": {
-    "ingest-reading": {
+    // Students log in with a username and PIN, so they have no token yet.
+    "student-login": {
       "verify_jwt": false
     }
   },
