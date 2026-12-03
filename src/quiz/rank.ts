@@ -1,5 +1,5 @@
 import nlp from 'compromise'
-import { idf, zipf } from './frequency'
+import { RARE_ZIPF, idf, zipf } from './frequency'
 import { tokenize, type Token } from './text'
 import { STOPWORDS, isNumberWord, singular } from './words'
 
@@ -42,7 +42,8 @@ const NEVER = new Set(
   first second third last next new old good great big small large little long short high low own main certain
   people person time times year years day days today something someone anything everything nothing
   however therefore although though because since while during after before until unless whether
-  nearly almost about around exactly really usually often always never sometimes`.split(/\s+/).filter(Boolean),
+  nearly almost about around exactly really usually often always never sometimes
+  didnt dont doesnt isnt wasnt werent cant wont couldnt shouldnt wouldnt aint im ive youre theyre thats hes shes lets`.split(/\s+/).filter(Boolean),
 )
 
 /** Units that make a number worth asking about ("390 kilometres", "90 degrees"). */
@@ -79,6 +80,7 @@ function partOfSpeech(word: Tagged, index: number, all: Tagged[], sentence: stri
   if (text.length < 3 || NEVER.has(lower) || STOPWORDS.has(lower) || NEVER.has(singular(text))) return null
   // Joined words ("jelly-like") and possessives ("plant's") make awkward blanks.
   if (/['’-]/.test(text)) return null
+  if (looksLikeOcrSlip(text)) return null
   if (tags.has('Pronoun') || tags.has('Determiner') || tags.has('Preposition') || tags.has('Conjunction') || tags.has('Copula') || tags.has('Modal') || tags.has('Auxiliary')) return null
   if (names.has(lower)) return 'proper'
   // Whatever comes right after "called" or "known as" is the name of something, even if the tagger thinks it is a verb.
@@ -96,6 +98,23 @@ function partOfSpeech(word: Tagged, index: number, all: Tagged[], sentence: stri
     if (index === 0 || (previous && (previous.tags.has('Determiner') || previous.tags.has('Adjective') || previous.tags.has('Preposition')))) return 'noun'
   }
   return null
+}
+
+const GLUE = /^(a|an|the|of|to|in|on|is|it|at|by|as|and|or|he|him|his|her|she|we|you|they|me|my|i)$/
+
+/**
+ * Photos sometimes come back with bits of words ("tion") or two words stuck together ("knowhim", "ofthe").
+ * They are not real words, so they must never become a blank.
+ */
+export function looksLikeOcrSlip(word: string): boolean {
+  if (!/^[a-z]+$/.test(word) || zipf(word) >= 3.8) return false
+  if (word.length <= 4 && zipf(word) <= RARE_ZIPF) return true
+  for (let cut = 1; cut < word.length; cut += 1) {
+    const left = word.slice(0, cut)
+    const right = word.slice(cut)
+    if ((GLUE.test(left) && zipf(right) >= 4) || (GLUE.test(right) && zipf(left) >= 4)) return true
+  }
+  return false
 }
 
 /**

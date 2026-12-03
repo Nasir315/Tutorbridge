@@ -72,3 +72,14 @@ describe('word-ranking model', () => {
     expect(idf('stomata')).toBeGreaterThan(idf('water'))
   })
 })
+
+describe('OCR slips', () => {
+  it('never blanks bits of words or words stuck together', async () => {
+    const { looksLikeOcrSlip } = await import('../src/quiz/rank')
+    for (const slip of ['tion', 'knowhim', 'ofthe', 'tothe', 'wea']) expect(looksLikeOcrSlip(slip)).toBe(true)
+    for (const word of ['topsoil', 'rainwater', 'stomata', 'chlorophyll', 'photosynthesis', 'humus', 'dhamma']) expect(looksLikeOcrSlip(word)).toBe(false)
+    const answers = makeQuiz("Sergeant Pike didnt look up. \"I knowhim,\" he said casually. The boy opened his mouth and howled loudly in the station.").questions.map((q) => q.answer)
+    expect(answers).not.toContain('didnt')
+    expect(answers).not.toContain('knowhim')
+  })
+})

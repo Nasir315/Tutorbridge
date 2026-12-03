@@ -10,7 +10,7 @@ export function MakeQuiz({ onReady }: { onReady: (quiz: Quiz) => void }) {
   const [step, setStep] = useState<Step>('pick')
   const [text, setText] = useState('')
   const [fromPhoto, setFromPhoto] = useState(false)
-  const [progress, setProgress] = useState<{ stage: OcrStage; value: number }>({ stage: 'loading', value: 0 })
+  const [progress, setProgress] = useState<{ stage: OcrStage; value: number }>({ stage: 'preparing', value: 0 })
   const [error, setError] = useState('')
   const [building, setBuilding] = useState(false)
   const cameraInput = useRef<HTMLInputElement>(null)
@@ -22,10 +22,12 @@ export function MakeQuiz({ onReady }: { onReady: (quiz: Quiz) => void }) {
     setStep('reading')
     setFromPhoto(true)
     try {
-      const words = await readPhoto(file, (stage, value) => setProgress({ stage, value }))
-      setText(words.trim())
+      const result = await readPhoto(file, (stage, value) => setProgress({ stage, value }))
+      const words = result.text.trim()
+      setText(words)
       setStep('review')
-      if (words.trim().split(/\s+/).length < 15) setError('We could only read a few words. Try a clearer photo in good light, or type the text.')
+      if (words.split(/\s+/).filter(Boolean).length < 15) setError('We could only read a few words. Try a clearer photo in good light, or type the text.')
+      else if (result.confidence < 60) setError('Some words may be wrong. Please check the text below and fix any mistakes.')
     } catch {
       setError('Sorry, we could not read that photo. Try another photo, or paste the text instead.')
       setStep('pick')
@@ -56,14 +58,29 @@ export function MakeQuiz({ onReady }: { onReady: (quiz: Quiz) => void }) {
 
   if (step === 'reading') {
     const percent = Math.round(progress.value * 100)
+    const stages: { key: OcrStage; label: string }[] = [
+      { key: 'preparing', label: 'Straightening and brightening the photo' },
+      { key: 'loading', label: 'Getting the word reader ready' },
+      { key: 'reading', label: 'Reading the words' },
+    ]
+    const current = stages.findIndex((item) => item.key === progress.stage)
+    const overall = progress.stage === 'preparing' ? 5 : progress.stage === 'loading' ? 10 + Math.round(progress.value * 15) : 25 + Math.round(progress.value * 75)
     return (
       <section className="box mx-auto max-w-xl p-6" aria-live="polite">
         <p className="label mb-2">Step 2 of 3</p>
-        <h1 className="text-3xl font-extrabold">{progress.stage === 'loading' ? 'Getting ready…' : 'Reading your page…'}</h1>
+        <h1 className="text-3xl font-extrabold">Reading your page…</h1>
         <p className="mt-2 font-semibold">This happens on your phone. Your photo is not sent anywhere.</p>
-        <div className="mt-5 h-6 overflow-hidden rounded-full border-[3px] border-ink bg-white" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-          <div className="h-full bg-sun transition-[width]" style={{ width: `${progress.stage === 'loading' ? 8 : Math.max(percent, 8)}%` }} />
+        <div className="mt-5 h-6 overflow-hidden rounded-full border-[3px] border-ink bg-white" role="progressbar" aria-label="Reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall}>
+          <div className="h-full bg-sun transition-[width]" style={{ width: `${Math.max(overall, 5)}%` }} />
         </div>
+        <ol className="mt-4 flex flex-col gap-1 font-semibold">
+          {stages.map((item, index) => (
+            <li key={item.key} className={index > current ? 'text-muted' : ''}>
+              {index < current ? '✓' : index === current ? '→' : '·'} {item.label}{index === current && item.key === 'reading' ? ` (${percent}%)` : ''}
+            </li>
+          ))}
+        </ol>
+        <p className="mt-3 text-sm font-semibold text-muted">The first photo takes longer while the reader loads.</p>
       </section>
     )
   }
