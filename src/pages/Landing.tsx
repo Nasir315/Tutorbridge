@@ -23,7 +23,7 @@ export function Landing() {
             <Link to="/demo" className="btn btn-primary sm:min-w-52">Try the demo</Link>
             <Link to="/login" className="btn sm:min-w-40">Log in</Link>
           </div>
-          <p className="mt-4 text-sm font-semibold text-muted">The demo needs no login. Free, with no ads and no tracking.</p>
+          <p className="mt-4 text-sm font-semibold text-muted">The demo needs no email or password. Free, with no ads and no tracking.</p>
         </div>
         <div className="box p-5 lg:p-7" aria-label="Example question">
           <p className="label mb-2">Question 2 of 5</p>

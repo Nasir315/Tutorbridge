@@ -102,6 +102,7 @@ export function Privacy() {
         <p><strong>Classes:</strong> we keep each class, who is in it, and for live classes the date, minutes and who came. Help requests show mentors only the subject and class, never a name.</p>
         <p><strong>Live classes are not recorded.</strong> Video and voice go straight between the browsers in the class. They are not saved anywhere.</p>
         <p><strong>No ads. No tracking.</strong> We do not sell or share data.</p>
+        <p><strong>Demo accounts:</strong> the quick-look demo keeps everything in your browser. Your own demo account keeps only a first name, the class, quiz scores, classes and live-class minutes on our demo server. It is deleted after 7 days, or right away with &ldquo;Delete my demo data now&rdquo;. For rate limits we keep a scrambled (hashed) form of the network address for one day, not the address itself.</p>
         <p>A mentor can ask for a student&apos;s data to be deleted at any time.</p>
         <p>TutorBridge is designed to align with India&apos;s DPDP Act.</p>
       </div>
