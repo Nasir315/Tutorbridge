@@ -22,6 +22,11 @@ function LogOutButton() {
   return <button type="button" className="btn btn-small" onClick={async () => { await logOut(); navigate('/') }}>Log out</button>
 }
 
+/** Phones have no room in the header, so the Classes link sits at the top of the page instead. */
+function ClassesLinkForPhones() {
+  return <Link to="/classes" className="btn btn-primary mb-5 w-full sm:hidden">Classes &amp; Live Classes</Link>
+}
+
 export function StudentHome() {
   return <RequireRole role="student">{(session) => <StudentScreen session={session} />}</RequireRole>
 }
@@ -38,7 +43,8 @@ function StudentScreen({ session }: { session: Session }) {
   }, [session.user.id, quiz])
 
   return (
-    <Page right={<LogOutButton />}>
+    <Page right={<><Link to="/classes" className="btn btn-small btn-primary hidden sm:inline-flex">Classes</Link><LogOutButton /></>}>
+      <ClassesLinkForPhones />
       <p className="label mb-4">{name ? `Hi, ${name}` : 'Student'}</p>
       {quiz ? (
         <QuizRunner
@@ -77,7 +83,8 @@ export function MentorHome() {
 function MentorScreen({ session }: { session: Session }) {
   const data = useMentorData(session)
   return (
-    <Page right={<LogOutButton />}>
+    <Page right={<><Link to="/classes" className="btn btn-small btn-primary hidden sm:inline-flex">Classes</Link><LogOutButton /></>}>
+      <ClassesLinkForPhones />
       {data.error && <div className="mb-4"><Notice tone="error">{data.error}</Notice></div>}
       {data.loading ? <p className="font-semibold">Loading…</p> : <MentorDashboard data={data} />}
     </Page>
@@ -92,7 +99,10 @@ export function Privacy() {
         <p><strong>Photos stay on the phone.</strong> The words are read inside the browser. The photo is never uploaded or saved.</p>
         <p><strong>Students:</strong> we keep a first name, a username, the class, quiz scores and the words they missed. No email or phone number.</p>
         <p><strong>Mentors:</strong> we keep a name, an email and the sessions they log.</p>
+        <p><strong>Classes:</strong> we keep each class, who is in it, and for live classes the date, minutes and who came. Help requests show mentors only the subject and class, never a name.</p>
+        <p><strong>Live classes are not recorded.</strong> Video and voice go straight between the browsers in the class. They are not saved anywhere.</p>
         <p><strong>No ads. No tracking.</strong> We do not sell or share data.</p>
+        <p><strong>Demo accounts:</strong> the quick-look demo keeps everything in your browser. Your own demo account keeps only a first name, the class, quiz scores, classes and live-class minutes on our demo server. It is deleted after 7 days, or right away with &ldquo;Delete my demo data now&rdquo;. For rate limits we keep a scrambled (hashed) form of the network address for one day, not the address itself.</p>
         <p>A mentor can ask for a student&apos;s data to be deleted at any time.</p>
         <p>TutorBridge is designed to align with India&apos;s DPDP Act.</p>
       </div>

@@ -21,6 +21,10 @@ export interface MentorSession {
   minutes: number
   topic: string
   studentId: string | null
+  /** 'live' sessions were saved by a Live Class when the mentor ended it: real minutes and real attendance. */
+  source?: 'manual' | 'live'
+  /** First names of the students who came to a live class. */
+  attendees?: string[]
 }
 
 export interface NewStudent {
@@ -40,6 +44,10 @@ export interface NewSession {
 /** What the mentor screen needs. The demo keeps it in this browser; real accounts use Supabase. */
 export interface MentorData {
   mentorName: string
+  /** College name, if the mentor typed one at sign-up. */
+  college?: string
+  /** True for the in-browser demo and try-it accounts, so the PDF is watermarked. */
+  demo?: boolean
   students: StudentSummary[]
   sessions: MentorSession[]
   createStudent: (input: NewStudent) => Promise<void>
@@ -56,6 +64,10 @@ export function weakWords(attempts: Attempt[], limit = 6): string[] {
 
 export function totalMinutes(sessions: MentorSession[]): number {
   return sessions.reduce((sum, session) => sum + session.minutes, 0)
+}
+
+export function verifiedMinutes(sessions: MentorSession[]): number {
+  return totalMinutes(sessions.filter((session) => session.source === 'live'))
 }
 
 export function formatHours(minutes: number): string {

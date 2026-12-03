@@ -8,6 +8,9 @@ export default defineConfig({
     baseURL: process.env.BASE_URL ?? 'http://127.0.0.1:4173',
     channel: 'chrome',
     acceptDownloads: true,
+    // Live classes: a fake camera and microphone, allowed without a prompt.
+    permissions: ['camera', 'microphone'],
+    launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
   },
   projects: [
     { name: 'phone', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },

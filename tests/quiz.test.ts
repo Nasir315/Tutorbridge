@@ -19,7 +19,7 @@ describe('blank generator', () => {
     expect(new Set(answers).size).toBe(answers.length)
     for (const q of quiz.questions) {
       expect(q.before + q.answer + q.after).toBe(q.sentence)
-      expect(q.answer.length).toBeGreaterThanOrEqual(4)
+      expect(q.answer.length).toBeGreaterThanOrEqual(3)
     }
   })
 

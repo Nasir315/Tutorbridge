@@ -57,6 +57,7 @@ function StudentForm() {
       {error && <Notice tone="error">{error}</Notice>}
       <button type="submit" className="btn btn-primary mt-2" disabled={!supabaseReady || busy || !username || pin.length !== 6}>{busy ? 'Logging in…' : 'Log in'}</button>
       <p className="text-sm text-muted">Forgot your PIN? Ask your mentor.</p>
+      <Link to="/join" className="text-sm font-extrabold underline">Got a class code from your teacher? Make your account</Link>
     </form>
   )
 }
@@ -65,6 +66,7 @@ function MentorForm() {
   const navigate = useNavigate()
   const [newAccount, setNewAccount] = useState(false)
   const [name, setName] = useState('')
+  const [college, setCollege] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -79,7 +81,7 @@ function MentorForm() {
       if (newAccount) {
         if (!name.trim()) throw new Error('Write your name.')
         if (password.length < 8) throw new Error('Use at least 8 characters for your password.')
-        const result = await mentorSignUp(name, email, password)
+        const result = await mentorSignUp(name, email, password, college)
         if (result === 'check-email') {
           setInfo('Check your email to confirm your account, then log in.')
           return
@@ -101,6 +103,9 @@ function MentorForm() {
         <>
           <label className="label" htmlFor="m-name">Your name</label>
           <input id="m-name" className="field" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} />
+          <label className="label" htmlFor="m-college">College</label>
+          <input id="m-college" className="field" autoComplete="organization" maxLength={100} value={college} onChange={(event) => setCollege(event.target.value)} placeholder="e.g. RV College of Engineering" />
+          <p className="text-sm text-muted">Use your college email below to get a Verified badge. Only verified mentors are shown to students.</p>
         </>
       )}
       <label className="label" htmlFor="m-email">Email</label>

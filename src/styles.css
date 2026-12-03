@@ -87,11 +87,14 @@ body {
   }
 }
 
-/* Phones: leave room under the footer for the fixed quiz buttons, and a clear
-   strip at the bottom of the screen so a host badge cannot cover them. */
+/* Phones: leave room under the footer for the fixed quiz and live-class buttons,
+   and a clear strip at the bottom of the screen so a host badge cannot cover them. */
 @media (max-width: 1023px) {
   footer { padding-bottom: 4.5rem; }
   .action-bar { padding-bottom: calc(0.75rem + 56px); }
   body:has(.action-bar) footer { padding-bottom: 210px; }
   body:has(.action-bar .btn + .btn) footer { padding-bottom: 280px; }
+  /* Classes pages: Start / Join live class sit in the page, not in a fixed bar. */
+  .has-bottom-actions { padding-bottom: 4.5rem; }
+  .class-actions { padding-bottom: 56px; }
 }

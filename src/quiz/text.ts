@@ -1,6 +1,6 @@
 /** Turns pasted or OCR text into clean sentences and word tokens. */
 
-const ABBREVIATIONS = /\b(mr|mrs|ms|dr|st|no|fig|vs|etc|e\.g|i\.e|approx|km|cm|mm|kg)\.$/i
+const ABBREVIATIONS = /(?:\b(mr|mrs|ms|dr|st|no|fig|vs|etc|e\.g|i\.e|approx|km|cm|mm|kg)|(?:^|\s)[A-Z])\.$/i
 
 export interface Token {
   text: string
@@ -78,6 +78,6 @@ export function isUsableSentence(sentence: string): boolean {
   const letters = sentence.replace(/[^A-Za-z]/g, '').length
   const visible = sentence.replace(/\s/g, '').length
   if (visible === 0 || letters / visible < 0.75) return false
-  const realWords = words.filter((word) => /^[A-Za-z]{2,}$/.test(word.text) || /^\d/.test(word.text)).length
+  const realWords = words.filter((word) => /^[A-Za-z]{2,}(?:['’-][A-Za-z]+)*$/.test(word.text) || /^[aAI]$/.test(word.text) || /^\d/.test(word.text)).length
   return realWords / words.length > 0.8
 }

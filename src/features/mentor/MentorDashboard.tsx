@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Notice } from '../../components/Layout'
 import { downloadCertificate } from '../../lib/certificate'
-import { PIN_RULE, USERNAME_RULE, formatHours, makePin, totalMinutes, weakWords, type MentorData, type StudentSummary } from './types'
+import { PIN_RULE, USERNAME_RULE, formatHours, makePin, totalMinutes, verifiedMinutes, weakWords, type MentorData, type StudentSummary } from './types'
 
 type Tab = 'students' | 'sessions'
 
@@ -56,7 +56,7 @@ function Students({ data }: { data: MentorData }) {
       <section className="box p-5 lg:p-6">
         <div className="mb-4 flex items-baseline justify-between">
           <h2 className="text-2xl font-extrabold">Scores and missed words</h2>
-          <p className="label hidden sm:block">{data.students.length} students</p>
+          <p className="label hidden sm:block">{data.students.length} {data.students.length === 1 ? 'student' : 'students'}</p>
         </div>
         {data.students.length === 0 && <p className="font-semibold">No students yet. Add one with the form.</p>}
 
@@ -185,7 +185,7 @@ function AddStudent({ data }: { data: MentorData }) {
         <label className="label" htmlFor="s-name">First name</label>
         <input id="s-name" className="field" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={40} />
         <label className="label" htmlFor="s-user">Username</label>
-        <input id="s-user" className="field" value={username} onChange={(event) => setUsername(event.target.value)} autoCapitalize="off" maxLength={16} placeholder="e.g. ravi7" />
+        <input id="s-user" className="field" value={username} onChange={(event) => setUsername(event.target.value)} autoCapitalize="off" maxLength={16} placeholder="e.g. nasir7" />
         <label className="label" htmlFor="s-class">Class</label>
         <select id="s-class" className="field" value={classLevel} onChange={(event) => setClassLevel(Number(event.target.value))}>
           {[6, 7, 8, 9, 10].map((level) => <option key={level} value={level}>Class {level}</option>)}
@@ -240,16 +240,26 @@ function Sessions({ data }: { data: MentorData }) {
         <section className="box p-5 lg:p-6">
           <p className="label">Total mentoring time</p>
           <p className="mt-1 text-5xl font-extrabold">{formatHours(total)}</p>
-          <p className="mt-1 font-semibold">{data.sessions.length} sessions logged</p>
+          <p className="mt-1 font-semibold">{data.sessions.length} {data.sessions.length === 1 ? 'session' : 'sessions'} logged</p>
+          {verifiedMinutes(data.sessions) > 0 && (
+            <p className="mt-1 text-sm font-bold"><span className="chip">Verified live classes</span> {formatHours(verifiedMinutes(data.sessions))}</p>
+          )}
           <button
             type="button"
             className="btn btn-primary mt-4 w-full"
             disabled={!data.sessions.length}
-            onClick={() => downloadCertificate(data.mentorName, data.sessions)}
+            onClick={() => void downloadCertificate({
+              mentorName: data.mentorName,
+              college: data.college,
+              sessions: data.sessions,
+              studentCount: data.students.length,
+              demo: data.demo,
+              origin: window.location.origin,
+            })}
           >
             Download certificate (PDF)
           </button>
-          <p className="mt-2 text-sm text-muted">The certificate lists the hours you logged here.</p>
+          <p className="mt-2 text-sm text-muted">The certificate lists total hours, verified live-class hours, and hours you logged yourself.</p>
         </section>
         <section className="box p-5 lg:p-6">
           <h2 className="text-2xl font-extrabold">Log a session</h2>
@@ -284,8 +294,10 @@ function Sessions({ data }: { data: MentorData }) {
             <li key={session.id} className="flex items-center justify-between gap-3 rounded-md border-2 border-ink p-3">
               <div>
                 <p className="font-extrabold">{session.topic}</p>
+                {session.source === 'live' && <span className="chip mt-1">Verified live class</span>}
                 <p className="text-sm text-muted">
                   {shortDate(session.date)} · {formatHours(session.minutes)}{nameOf(session.studentId) ? ` · ${nameOf(session.studentId)}` : ''}
+                  {session.attendees?.length && !nameOf(session.studentId) ? ` · ${session.attendees.join(', ')}` : ''}
                 </p>
               </div>
               <button type="button" className="btn btn-small shrink-0" onClick={() => { if (window.confirm('Delete this session?')) void data.removeSession(session.id) }} aria-label={`Delete session ${session.topic}`}>
