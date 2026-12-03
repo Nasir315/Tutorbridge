@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { makeQuiz } from '../../src/quiz/makeQuiz'
+import { wordAccuracy } from '../../src/lib/wordAccuracy'
 
 const SHOTS = process.env.SHOTS_DIR ?? '/workspace/tutorbridge-shots'
 mkdirSync(SHOTS, { recursive: true })
@@ -110,4 +111,21 @@ test('sample page works and login page has only student and mentor', async ({ pa
   await expect(page.getByRole('tab')).toHaveCount(2)
   await expect(page.getByText(/parent|guardian/i)).toHaveCount(0)
   await shot(page, '12-login', info.project.name)
+})
+
+test('in the browser: a sideways phone photo and a real photo of a printed page are read well', async ({ page }, info) => {
+  test.setTimeout(300_000)
+  for (const [name, minimum] of [['phone-soil-sideways-exif', 0.95], ['real-paperback-full', 0.85]] as const) {
+    await page.goto('/demo/student')
+    await page.getByTestId('photo-input').setInputFiles(`tests/fixtures/photos/${name}.jpg`)
+    const textbox = page.getByLabel('Text from your page')
+    await expect(textbox).toBeVisible({ timeout: 150_000 })
+    const read = await textbox.inputValue()
+    const { recall, precision } = wordAccuracy(readFileSync(`tests/fixtures/photos/${name.startsWith('real') ? 'real-paperback' : name}.txt`, 'utf8'), read)
+    console.log(`[${info.project.name}] ${name}: ${(recall * 100).toFixed(1)}% of words read, ${(precision * 100).toFixed(1)}% of read words right`)
+    writeFileSync(`${SHOTS}/${info.project.name}-ocr-${name}.txt`, read)
+    expect(recall).toBeGreaterThanOrEqual(minimum)
+    expect(precision).toBeGreaterThanOrEqual(0.85)
+    await shot(page, `13-ocr-${name}`, info.project.name)
+  }
 })
