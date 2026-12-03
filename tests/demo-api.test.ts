@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { MemoryBlobs } from '../server/blobStore'
+import { MemoryBlobs, withRetries } from '../server/blobStore'
+import { FlakyBlobs, seeded } from './helpers/flakyBlobs'
 import { createApi, LIMITS } from '../server/demoApi'
 
 // The demo API runs on any BlobStore. Netlify Blobs in production, this in-memory one here.
@@ -270,10 +271,108 @@ describe('stays inside the free tier', () => {
     await call('GET', `/live/${roomId}`, { token: asha.token })
     await call('POST', `/live/${roomId}/heartbeat`, { token: asha.token })
     const both = await Promise.all([call('POST', `/live/${roomId}/end`, { token: meera.token }), call('POST', `/live/${roomId}/end`, { token: meera.token })])
-    expect(both.filter((r) => r.data.saved).length).toBe(1)
+    expect(both.map((r) => r.data.saved)).toEqual([true, true])
+    expect(both[0].data).toEqual(both[1].data)
     const sessions = (await call('GET', '/mentor/overview', { token: meera.token })).data.sessions
     expect(sessions.filter((s: { source: string }) => s.source === 'live')).toHaveLength(1)
     expect((await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0].liveRoomId).toBeNull()
     expect((await call('GET', '/student/classes', { token: asha.token })).data.myClasses[0].liveRoomId).toBeNull()
+  })
+})
+
+describe('stays reliable when storage misbehaves', () => {
+  /** Calls the API the way the website does: a 503 is retried a few times. */
+  async function callOn(deps: { store: ReturnType<FlakyBlobs['client']>; ip?: string }, method: string, path: string, options: { token?: string; body?: unknown } = {}) {
+    for (let attempt = 0; ; attempt += 1) {
+      const response = await createApi({ store: deps.store, ip: deps.ip ?? '10.0.0.1', salt: 'test', now: () => clock, limits: { accountsPerIpPerHour: 1000 } }).handle(new Request(`https://demo.test/api/demo${path}`, {
+        method,
+        headers: { 'content-type': 'application/json', ...(options.token ? { authorization: `Bearer ${options.token}` } : {}) },
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      }))
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each route returns a different shape
+      const data = (await response.json()) as Record<string, any>
+      if (response.status !== 503 || attempt >= 3) return { status: response.status, data }
+    }
+  }
+
+  it('never answers 500: an unexpected storage error is a retryable 503', async () => {
+    const broken: MemoryBlobs = Object.assign(new MemoryBlobs(), { get: async () => { throw new Error('boom') } })
+    const response = await createApi({ store: broken, ip: '10.0.0.1', salt: 'test', now: () => clock }).handle(new Request('https://demo.test/api/demo/me', { headers: { authorization: 'Bearer x' } }))
+    expect(response.status).toBe(503)
+    expect(await response.json()).toMatchObject({ retryable: true, error: expect.stringContaining('busy') })
+    expect(response.headers.get('retry-after')).toBeTruthy()
+  })
+
+  it('recovers when a warm function holds an expired Blobs token (the live "Token expired" 500)', async () => {
+    const flaky = new FlakyBlobs()
+    // How the function used to run: one client made at start-up and kept.
+    const old = flaky.client()
+    const meera = (await callOn({ store: old }, 'POST', '/accounts', { body: { role: 'mentor', firstName: 'Meera' } })).data
+    flaky.expireTokens()
+    const stale = await callOn({ store: old }, 'GET', '/me', { token: meera.token })
+    expect(stale.status).toBe(503)
+    // How it runs now: a new client for each request, and a failed call retried on another new client.
+    const fresh = withRetries(() => flaky.client(), { baseDelayMs: 1 })
+    expect((await callOn({ store: fresh }, 'GET', '/me', { token: meera.token })).status).toBe(200)
+    // The token expiring in the middle of a request is also survived.
+    const mid = withRetries(() => flaky.client(), { baseDelayMs: 1 })
+    flaky.expireTokens()
+    expect((await callOn({ store: mid }, 'GET', '/me', { token: meera.token })).status).toBe(200)
+  })
+
+  it('runs the whole sign-up, join, live class and end flow with random storage failures and concurrency', async () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const flaky = new FlakyBlobs({ failRate: 0.15, random: seeded(seed) })
+      const store = withRetries(() => flaky.client(), { attempts: 6, baseDelayMs: 1 })
+      const run = (method: string, path: string, options: { token?: string; body?: unknown } = {}) => callOn({ store, ip: `10.${seed}.0.1` }, method, path, options)
+      const ok = async (promise: ReturnType<typeof run>) => {
+        const result = await promise
+        expect(result.status, JSON.stringify(result.data)).toBeLessThan(300)
+        return result.data
+      }
+
+      const meera = await ok(run('POST', '/accounts', { body: { role: 'mentor', firstName: 'Meera' } }))
+      await ok(run('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Maths', classLevel: 6, weeklySlot: 'Sun', maxStudents: 8 } }))
+      const { id: classId, code } = (await ok(run('GET', '/mentor/classes', { token: meera.token }))).classes[0]
+      // Eight students sign up and join at the same moment.
+      const students = await Promise.all(Array.from({ length: 8 }, (_, i) => ok(run('POST', '/accounts', { body: { role: 'student', firstName: `Kid${'abcdefgh'[i]}`, classLevel: 6, classCode: code } }))))
+      const { roomId } = await ok(run('POST', '/mentor/live/start', { token: meera.token, body: { classId } }))
+      await Promise.all(students.map((kid) => ok(run('POST', `/live/${roomId}/heartbeat`, { token: kid.token }))))
+      await Promise.all(students.slice(0, 3).map((kid) => ok(run('GET', `/live/${roomId}/signals?after=0`, { token: kid.token }))))
+      clock = new Date(clock.getTime() + 10 * 60000)
+      await Promise.all(students.map((kid) => ok(run('POST', `/live/${roomId}/heartbeat`, { token: kid.token }))))
+      // The mentor taps End class three times, two at once and one later (as a retry would).
+      const ends = await Promise.all([ok(run('POST', `/live/${roomId}/end`, { token: meera.token })), ok(run('POST', `/live/${roomId}/end`, { token: meera.token }))])
+      ends.push(await ok(run('POST', `/live/${roomId}/end`, { token: meera.token })))
+      for (const result of ends) expect(result).toMatchObject({ saved: true, attendees: 8 })
+      expect(new Set(ends.map((r) => r.minutes)).size).toBe(1)
+
+      const overview = await ok(run('GET', '/mentor/overview', { token: meera.token }))
+      expect(overview.sessions.filter((x: { source: string }) => x.source === 'live')).toHaveLength(1)
+      expect((await ok(run('GET', '/mentor/classes', { token: meera.token }))).classes[0].liveRoomId).toBeNull()
+      expect(flaky.failures, `seed ${seed} should have injected faults`).toBeGreaterThan(0)
+    }
+  })
+
+  it('keeps every account when many people sign up at once on a store with stale reads', async () => {
+    const flaky = new FlakyBlobs({ staleRate: 0.4, random: seeded(9) })
+    const store = withRetries(() => flaky.client(), { baseDelayMs: 1 })
+    const results = await Promise.all(Array.from({ length: 15 }, (_, i) => callOn({ store, ip: `10.8.0.${i}` }, 'POST', '/accounts', { body: { role: 'student', firstName: `Kid${'abcdefghijklmno'[i]}`, classLevel: 7 } })))
+    expect(results.map((r) => r.status)).toEqual(Array(15).fill(201))
+    const state = JSON.parse((await flaky.backing.get('state'))!.data) as { people: unknown[] }
+    expect(state.people).toHaveLength(15)
+  })
+
+  it('does not turn a student away when the read is a moment behind (new class, new account)', async () => {
+    for (const seed of [11, 12, 13, 14]) {
+      const flaky = new FlakyBlobs({ staleRate: 0.5, random: seeded(seed) })
+      const store = withRetries(() => flaky.client(), { baseDelayMs: 1 })
+      const run = (method: string, path: string, options: { token?: string; body?: unknown } = {}) => callOn({ store, ip: `10.${seed}.1.1` }, method, path, options)
+      const meera = (await run('POST', '/accounts', { body: { role: 'mentor', firstName: 'Meera' } })).data
+      await run('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Maths', classLevel: 6, weeklySlot: 'Sun', maxStudents: 8 } })
+      const state = JSON.parse((await flaky.backing.get('state'))!.data) as { classes: { code: string }[] }
+      const joins = await Promise.all(Array.from({ length: 4 }, (_, i) => run('POST', '/accounts', { body: { role: 'student', firstName: `Kid${'abcd'[i]}`, classLevel: 6, classCode: state.classes[0].code } })))
+      expect(joins.map((r) => r.status), `seed ${seed}`).toEqual([201, 201, 201, 201])
+    }
   })
 })

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BusFactory, Signal } from '../features/live/bus'
 import type { EndSummary } from '../features/live/LiveRoom'
 import type { HelpRequest, MentorClass, MentorClassesData, MyHelpRequest, StudentClass, StudentClassesData } from '../features/classes/types'
@@ -48,8 +48,12 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
-  const token = storedAccount()?.token
+const BUSY_MESSAGE = 'The demo is busy for a moment. Please try again.'
+const RETRY_WAITS_MS = [300, 900, 2000]
+/** POSTs that give the same result when sent twice, so they may be re-sent after a lost answer. */
+const SAFE_TO_REPEAT = /^\/(live\/[^/]+\/(heartbeat|end)|mentor\/(answer-join|live\/start|sessions\/delete)|student\/(join-code|answer-invite|requests\/close|ask)|me\/delete|logout|login)$/
+
+async function send<T>(method: 'GET' | 'POST', path: string, body: unknown, token?: string): Promise<T> {
   let response: Response
   try {
     response = await fetch(`/api/demo${path}`, {
@@ -62,10 +66,35 @@ export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknow
   }
   const data = (await response.json().catch(() => ({}))) as { error?: string }
   if (!response.ok) {
-    if (response.status === 401 && token && !path.startsWith('/login')) store(null)
-    throw new ApiError(response.status, data.error ?? 'Something went wrong. Please try again.')
+    const transient = response.status >= 500
+    throw new ApiError(response.status, transient ? BUSY_MESSAGE : (data.error ?? 'Something went wrong. Please try again.'))
   }
   return data as T
+}
+
+/**
+ * Calls the demo API. A short hiccup (a busy server, a dropped connection) is retried quietly up to
+ * three times; only then does the person see a friendly "try again" message.
+ * A 503 means the server did not do the work, so any request may be re-sent; a 500, 502, 504 or a
+ * lost connection could have happened after the work, so only reads and repeat-safe calls are re-sent.
+ */
+export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  const token = storedAccount()?.token
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await send<T>(method, path, body, token)
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      const repeatable = method === 'GET' || SAFE_TO_REPEAT.test(path)
+      const retry = (error.status === 503 || (repeatable && (error.status === 0 || error.status >= 500))) && attempt < RETRY_WAITS_MS.length
+      if (retry) {
+        await new Promise((resolve) => setTimeout(resolve, RETRY_WAITS_MS[attempt] + Math.random() * 200))
+        continue
+      }
+      if (error.status === 401 && token && !path.startsWith('/login')) store(null)
+      throw error
+    }
+  }
 }
 
 export async function createDemoAccount(input: { role: 'student' | 'mentor'; firstName: string; classLevel?: number; classCode?: string }) {
@@ -123,12 +152,18 @@ export function useDemoAccount(): { person: DemoPerson | null; checking: boolean
 function usePolled<T>(path: string, every: number): { data: T | null; error: string; refresh: () => Promise<void> } {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState('')
+  const failures = useRef(0)
+  const loaded = useRef(false)
   const refresh = useCallback(async () => {
     try {
       setData(await api<T>('GET', path))
+      loaded.current = true
+      failures.current = 0
       setError('')
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Could not load. Please refresh.')
+      failures.current += 1
+      // Keep showing what we have through one failed refresh; the next poll usually fixes it.
+      if (!loaded.current || failures.current >= 2) setError(problem instanceof Error ? problem.message : 'Could not load. Please refresh.')
     }
   }, [path])
   useEffect(() => {

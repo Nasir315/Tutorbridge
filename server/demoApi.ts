@@ -50,6 +50,7 @@ export const LIMITS = {
   /** Largest stored size of one live class's messages. */
   roomSignalBytes: 300_000,
 }
+export const BUSY = 'The demo is busy for a moment. Please try again.'
 const SIGNAL_KEEP_MS = 3 * 60000
 
 class Problem extends Error {
@@ -89,8 +90,6 @@ interface RoomDoc {
   classLevel: number
   startedAt: string
   endedAt: string | null
-  /** The request that ended the class, so a retried request can tell its own work. */
-  endedBy?: string
   /** The mentor and the approved students of the class, as of the last time someone opened the room. */
   names: [string, string][]
   presence: Record<string, [string, string]>
@@ -191,15 +190,15 @@ export function createApi(deps: Deps) {
 
   /** Reads a live class's value, changes it, and saves it only if nobody else changed it meanwhile. */
   async function updateRoom<T>(roomId: string, change: (room: RoomDoc) => T): Promise<T> {
-    for (let attempt = 0; attempt < 8; attempt += 1) {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
       const found = await store.get(roomKey(roomId))
       if (!found) throw new Problem(404, 'This live class is not running.')
       const room = JSON.parse(found.data) as RoomDoc
       const result = change(room)
       if ((await store.set(roomKey(roomId), JSON.stringify(room), { onlyIfMatch: found.etag })).modified) return result
-      await sleep(10 + Math.random() * 40 * (attempt + 1))
+      await sleep(15 + Math.random() * 40 * (attempt + 1))
     }
-    throw new Problem(503, 'The live class is busy. Please try again.')
+    throw new Problem(503, BUSY)
   }
 
   async function readRoom(roomId: string): Promise<RoomDoc> {
@@ -362,29 +361,41 @@ export function createApi(deps: Deps) {
       if (live && live[2] && live[2] !== '/end') return await liveFast(live[1], live[2], method, token, raw, url)
 
       const reqId = newId('room')
-      for (let attempt = 0; attempt < 8; attempt += 1) {
+      let rechecks = 0
+      for (let attempt = 0; attempt < 10; attempt += 1) {
         const { state, etag } = await loadState()
         const run: Run = { state, dirty: false, reqId, after: [] }
         let response: Response
+        let refused = false
         try {
           prune(run)
           response = await route(run, method, path, raw, token, live)
         } catch (problem) {
           if (!(problem instanceof Problem)) throw problem
+          refused = problem.status === 401 || problem.status === 403 || problem.status === 404
           response = json({ error: problem.message }, problem.status)
+        }
+        // "Not found" or "not allowed" can come from a read that is a moment behind a write that just
+        // happened (a new account, a new class). Netlify Blobs reads are strong here, but if the value
+        // has changed since, answer again from the newer one instead of turning a person away.
+        if (refused && !run.dirty && rechecks < 2) {
+          rechecks += 1
+          await sleep(25 + Math.random() * 25)
+          if ((await loadState()).etag !== etag) continue
         }
         if (!run.dirty) return response
         if (await saveState(state, etag)) {
           for (const task of run.after) await task().catch(() => undefined)
           return response
         }
-        await sleep(10 + Math.random() * 40 * (attempt + 1))
+        await sleep(15 + Math.random() * 40 * (attempt + 1))
       }
-      throw new Problem(503, 'The demo is busy. Please try again.')
+      throw new Problem(503, BUSY)
     } catch (problem) {
-      if (problem instanceof Problem) return json({ error: problem.message }, problem.status)
+      if (problem instanceof Problem) return json({ error: problem.message, ...(problem.status === 503 ? { retryable: true } : {}) }, problem.status)
+      // Storage hiccups and anything unexpected: tell the client to try again (it does, briefly, by itself).
       console.error('demo api error', problem)
-      return json({ error: 'Something went wrong. Please try again.' }, 500)
+      return Response.json({ error: BUSY, retryable: true }, { status: 503, headers: { 'cache-control': 'no-store', 'retry-after': '2' } })
     }
   }
 
@@ -773,27 +784,27 @@ export function createApi(deps: Deps) {
     })
   }
 
+  /**
+   * Ending is safe to repeat: the first call ends the class, and every call (a retry, a second tap,
+   * two at once) returns the same summary and makes sure the verified session exists exactly once.
+   */
   async function endRoom(run: Run, person: PersonRow, roomId: string) {
     const room = await readRoom(roomId)
     if (room.mentorId !== person.id) throw new Problem(403, allowedIn(room, person.id) ? 'Only the mentor can end the class.' : 'Only the mentor and students of this class can join.')
-    // A retry after a busy moment finds the room already ended by this very request: finish the job.
-    if (room.endedAt && room.endedBy !== run.reqId) return json({ saved: false, minutes: 0, attendees: 0, note: 'This class had already ended.' })
-    const ended = room.endedAt ? new Date(room.endedAt) : now()
     const closed = room.endedAt
       ? room
       : await updateRoom(roomId, (doc) => {
         // Whoever gets here first ends the class; a second "end" at the same moment changes nothing.
-        if (!doc.endedAt) {
-          doc.endedAt = ended.toISOString()
-          doc.endedBy = run.reqId
-        }
+        doc.endedAt ??= now().toISOString()
         doc.signals = []
         return doc
       })
-    if (closed.endedBy !== run.reqId) return json({ saved: false, minutes: 0, attendees: 0, note: 'This class had already ended.' })
+    const ended = new Date(closed.endedAt ?? now().toISOString())
     const cls = run.state.classes.find((c) => c.id === closed.classId)
-    if (cls?.liveRoomId === roomId) cls.liveRoomId = null
-    run.dirty = true
+    if (cls?.liveRoomId === roomId) {
+      cls.liveRoomId = null
+      run.dirty = true
+    }
     // The server's own record of who was here, from the heartbeats every minute.
     const students = Object.entries(closed.presence).filter(([id]) => id !== person.id && allowedIn(closed, id))
     if (!students.length) return json({ saved: false, minutes: 0, attendees: 0, note: 'Nobody joined, so no hours were saved. A live class only counts when students come.' })
@@ -802,13 +813,15 @@ export function createApi(deps: Deps) {
     const minutes = Math.max(1, Math.ceil((end - start) / 60000))
     const names = students.map(([id]) => closed.names.find(([nameId]) => nameId === id)?.[1] ?? 'Student')
     const localDate = new Date(ended.getTime() + 330 * 60000).toISOString().slice(0, 10)
-    if (!run.state.sessions.some((x) => x.roomId === roomId)) {
+    const saved = run.state.sessions.find((x) => x.roomId === roomId)
+    if (!saved) {
       run.state.sessions.push({
         id: newId('ses'), mentorId: person.id, date: localDate, minutes, topic: `Live class: ${closed.subject} · Class ${closed.classLevel}`,
         studentId: students.length === 1 ? students[0][0] : null, source: 'live', attendees: names, roomId, createdAt: ended.toISOString(),
       })
+      run.dirty = true
     }
-    return json({ saved: true, minutes, attendees: students.length, note: 'It is in Sessions & hours and on the certificate, counted by the server from when students were in the room.' })
+    return json({ saved: true, minutes: saved?.minutes ?? minutes, attendees: saved?.attendees.length ?? students.length, note: 'It is in Sessions & hours and on the certificate, counted by the server from when students were in the room.' })
   }
 
   /**
