@@ -71,7 +71,7 @@ Counted hours: a session counts after the student confirms with the PIN or the g
 
 ## Children's data
 
-No ads, no analytics, no student email collected in the form. The auth user is `username@students.tutorbridge.invalid` with the PIN as the password, created by an Edge Function. Whether Supabase Auth accepts `.invalid` was not re-checked in this environment because local Supabase did not finish starting. Open if that insert fails: stop and change the domain only with the owner.
+No ads, no analytics, no student email collected in the form. The auth user is `username@students.tutorbridge.invalid` with the PIN as the password, created by an Edge Function. Local GoTrue accepted that address and a 6-digit PIN (`create-student`, then `student-login`, and the seed user `dev` / `111111`).
 
 Images are not stored. The mock reader returns a practice page and the screen says the photo was not read. A real provider would still have to delete any temporary file. That path is untested here.
 
