@@ -1,163 +1,113 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+import { makeQuiz } from '../../src/quiz/makeQuiz'
 
-function watchSupabase(page: Page) {
-  const hits: string[] = []
-  page.on('request', (request) => {
-    const url = request.url()
-    if (/supabase\.co|127\.0\.0\.1:54321|localhost:54321/.test(url)) hits.push(url)
-  })
-  return hits
+const SHOTS = process.env.SHOTS_DIR ?? '/workspace/tutorbridge-shots'
+mkdirSync(SHOTS, { recursive: true })
+
+async function shot(page: Page, name: string, project: string) {
+  await page.screenshot({ path: `${SHOTS}/${project}-${name}.png`, fullPage: true })
 }
 
-async function bannerAndFooter(page: Page) {
-  await expect(page.getByText('Demo mode, sample data').first()).toBeVisible()
-  await expect(page.getByText(/Built by A Mohammad Nasir · ©/).first()).toBeVisible()
-}
-
-test('demo clicks through every main screen without calling Supabase', async ({ page }) => {
-  test.setTimeout(120_000)
-  const supabaseHits = watchSupabase(page)
+test('landing, real photo OCR, quiz, feedback, results and mentor view', async ({ page }, info) => {
+  const p = info.project.name
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Try the demo' })).toBeVisible()
-  await page.getByRole('button', { name: 'Try the demo' }).click()
-  await expect(page.getByRole('heading', { name: 'Hello Dev' })).toBeVisible()
-  await bannerAndFooter(page)
-  await expect(page.getByRole('heading', { name: "Today's revision" })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Weak topics' })).toBeVisible()
-  await expect(page.getByText(/4 of the last 10/).first()).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Weekly goal' })).toBeVisible()
-  await page.getByLabel('PIN').fill('111111')
-  await page.getByRole('button', { name: 'Confirm' }).click()
-  await expect(page.getByText('Confirmed. The sample PIN is 111111.')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('College mentors help school students')
+  await expect(page.getByText('Built by A Mohammad Nasir ©')).toBeVisible()
+  await shot(page, '01-landing', p)
 
-  await page.getByRole('link', { name: 'Keep going' }).click()
-  await bannerAndFooter(page)
-  await page.getByRole('button', { name: 'How a plant drinks' }).click()
-  await expect(page.getByText(/Question 1 of/)).toBeVisible()
-  await expect(page.getByText(/^Hint:/)).toBeVisible()
-  await page.locator('select').first().selectOption('kn')
-  await page.getByRole('button', { name: 'Read it' }).click()
-  await expect(page.getByText(/Kannada voice|ಈ ಫೋನಿನಲ್ಲಿ ಕನ್ನಡ/)).toBeVisible()
-  await page.locator('select').first().selectOption('en')
+  await page.getByRole('link', { name: 'Try the demo' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Try TutorBridge' })).toBeVisible()
+  await shot(page, '02-demo-home', p)
+  await page.getByRole('link', { name: /Start as a student/ }).click()
+  await expect(page.getByRole('heading', { name: 'Add a page from your textbook' })).toBeVisible()
+  await shot(page, '03-add-page', p)
 
-  for (let index = 0; index < 5; index += 1) {
-    const option = page.locator('.option').first()
-    if (await option.count()) await option.click()
-    else await page.getByLabel('Your answer').fill('water')
-    await page.getByRole('button', { name: 'Check' }).click()
-    if (index === 0) {
-      await page.getByRole('button', { name: 'Show me where' }).click()
-      await expect(page.locator('mark')).toBeVisible()
-      await page.getByRole('button', { name: 'Say it simpler' }).click()
-      await expect(page.getByText('Written by AI')).toBeVisible()
-    }
-    await page.getByRole('button', { name: 'Next' }).click()
-  }
-  await expect(page.getByText('This is what to look at again, not a rank.')).toBeVisible()
-  await page.getByRole('link', { name: 'How this quiz was made' }).click()
-  await expect(page.getByRole('heading', { name: 'How it thinks' })).toBeVisible()
-  await bannerAndFooter(page)
-
-  await page.getByRole('link', { name: 'Home' }).click()
-  await page.getByRole('link', { name: 'Keep going' }).click()
-  await page.getByRole('link', { name: 'Ask why' }).click()
-  await page.getByLabel('What are you wondering?').fill('Why do roots take water?')
-  await page.getByRole('button', { name: 'Ask why' }).click()
-  await expect(page.getByRole('heading', { name: 'A safe thing to try at home' })).toBeVisible()
-  await expect(page.getByText(/No fire/)).toBeVisible()
-  await page.getByLabel('What are you wondering?').fill('How do I start a fire with a candle?')
-  await page.getByRole('button', { name: 'Ask why' }).click()
-  await expect(page.getByText('I will not suggest that')).toBeVisible()
-  await expect(page.getByText(/of 100 questions/)).toBeVisible()
-
-  await page.getByRole('link', { name: 'Home' }).click()
-  await page.getByRole('link', { name: 'Keep going' }).click()
-  await page.getByRole('link', { name: 'Scan a page' }).click()
-  await page.locator('input[type="file"]').setInputFiles('tests/fixtures/page.png')
-  await page.getByRole('button', { name: 'Use this photo' }).click()
-  await expect(page.getByText(/Question 1 of/)).toBeVisible()
-  await expect(page.getByText(/Demo cannot read a photo/)).toBeVisible()
-
-  await page.getByRole('link', { name: 'Home' }).click()
-  await page.getByRole('link', { name: 'Keep going' }).click()
-  await page.getByRole('link', { name: 'Curiosity Kit' }).click()
-  await expect(page.getByRole('heading', { name: 'Soil' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Temperature' })).toBeVisible()
-  await expect(page.getByText('Dry').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Last 3 days' }).click()
-  await page.getByLabel('I predict').fill('The soil will stay dry.')
-  await page.getByLabel('I explain').fill('The soil line is low.')
-  await page.getByRole('button', { name: 'Save in the notebook' }).click()
-  await expect(page.getByText('Saved in your Curiosity Notebook.')).toBeVisible()
-  await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByRole('button', { name: 'Dry', exact: true }).click()
-  await expect(page.getByText(/matches the kit|kit numbers/)).toBeVisible()
-  await bannerAndFooter(page)
-
-  await page.getByRole('button', { name: 'Mentor' }).click()
-  await page.getByRole('link', { name: /Dev/ }).click()
-  await expect(page.getByText('Before 40')).toBeVisible()
-  await expect(page.getByText('No reading for 15 minutes.')).toBeVisible()
-  await page.getByRole('button', { name: 'Save edit' }).first().click()
-  await page.getByRole('button', { name: 'I checked this' }).first().click()
-  await page.getByLabel('For you, not a message to the child').fill('Bring a pencil.')
-  await page.getByRole('button', { name: 'Save note' }).click()
-  await expect(page.getByText('Bring a pencil.')).toBeVisible()
-  await page.getByLabel('Quizzes to finish').fill('4')
-  await page.getByRole('button', { name: 'Set goal' }).click()
-  await page.getByRole('textbox', { name: 'Chapter', exact: true }).fill('Leaves')
-  await page.getByLabel('Score').fill('70')
-  await page.getByLabel('Minutes').fill('12')
-  await page.getByRole('button', { name: 'Save minutes' }).click()
-  const evidence = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download evidence CSV' }).click()
-  expect((await evidence).suggestedFilename()).toBe('tutorbridge-evidence.csv')
-  const activity = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download activity CSV' }).click()
-  expect((await activity).suggestedFilename()).toBe('tutorbridge-activity.csv')
-  const pdf = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download activity PDF' }).click()
-  expect((await pdf).suggestedFilename()).toContain('.pdf')
-  const certificate = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Generate certificate' }).click()
-  expect((await certificate).suggestedFilename()).toContain('TB-DEMO-7K2P')
-  await page.evaluate(() => { window.print = () => { ;(window as unknown as { __printed?: boolean }).__printed = true } })
-  await page.getByRole('link', { name: 'Print weekly report' }).click()
-  await expect(page.getByRole('heading', { name: /Week for Dev/ })).toBeVisible()
-  await page.getByRole('button', { name: 'Print' }).click()
-  await page.waitForFunction(() => (window as unknown as { __printed?: boolean }).__printed === true)
-  await bannerAndFooter(page)
-
-  await page.getByRole('button', { name: 'Guardian' }).click()
-  await expect(page.getByRole('heading', { name: 'Your child' })).toBeVisible()
-  await page.getByRole('button', { name: 'Withdraw consent' }).click()
-  await expect(page.getByText(/waiting/)).toBeVisible()
-  await page.getByRole('button', { name: 'Request deletion' }).click()
-  await page.getByRole('button', { name: 'Yes, delete this learning account' }).click()
-  await expect(page.getByText('Dev')).toHaveCount(0)
-
-  await page.evaluate(() => {
-    window.history.pushState({}, '', '/verify/TB-DEMO-7K2P')
-    window.dispatchEvent(new PopStateEvent('popstate'))
+  // Real OCR through the same browser path a student uses. No network calls leave this site.
+  const outside: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.protocol === 'blob:' || url.protocol === 'data:') return
+    if (!['127.0.0.1', 'localhost', new URL(page.url()).hostname].includes(url.hostname)) outside.push(request.url())
   })
-  await expect(page.getByRole('heading', { name: 'Valid' })).toBeVisible()
-  await expect(page.getByText('Mentor: Meera')).toBeVisible()
-  await bannerAndFooter(page)
-  await page.getByRole('link', { name: 'TutorBridge' }).click()
-  await page.getByRole('button', { name: 'Reset demo' }).click()
-  await expect(page.getByRole('heading', { name: 'Hello Dev' })).toBeVisible()
-  expect(supabaseHits).toEqual([])
+  await page.getByTestId('photo-input').setInputFiles('tests/fixtures/textbook-page.png')
+  const textbox = page.getByLabel('Text from your page')
+  await expect(textbox).toBeVisible({ timeout: 120_000 })
+  const text = await textbox.inputValue()
+  for (const word of ['heart', 'ventricles', 'stethoscope', 'arteries']) expect(text.toLowerCase()).toContain(word)
+  await shot(page, '04-check-words', p)
+
+  const quiz = makeQuiz(text)
+  console.log(`[${p}] OCR quiz:\n` + quiz.questions.map((q) => `${q.before}[${q.answer}]${q.after} | ${q.choices.join(', ')}`).join('\n'))
+  expect(quiz.questions.length).toBeGreaterThanOrEqual(4)
+  await page.getByRole('button', { name: 'Make my quiz' }).click()
+
+  const total = quiz.questions.length
+  for (const [index, question] of quiz.questions.entries()) {
+    await expect(page.getByText(`Question ${index + 1} of ${total}`)).toBeVisible()
+    const answerBox = page.getByLabel('Your answer')
+    if (index === 0) {
+      await answerBox.fill(question.answer.toLowerCase())
+      await shot(page, '05-question', p)
+      await page.getByRole('button', { name: 'Check' }).click()
+      await expect(page.getByText('✓ Correct')).toBeVisible()
+      await expect(page.getByText('Evidence from the passage')).toBeVisible()
+      await expect(page.locator('mark')).toHaveText(question.answer)
+      await shot(page, '06-feedback-correct', p)
+    } else if (index === 1) {
+      await answerBox.fill('banana')
+      await page.getByRole('button', { name: 'Check' }).click()
+      await expect(page.getByRole('group', { name: 'Choices' }).getByRole('button')).toHaveCount(question.choices.length)
+      await shot(page, '07-choices', p)
+      await page.getByRole('group', { name: 'Choices' }).getByRole('button', { name: question.choices.find((c) => c.toLowerCase() === question.answer.toLowerCase())!, exact: true }).click()
+      await expect(page.getByText('✓ Correct')).toBeVisible()
+    } else if (index === 2) {
+      await page.getByRole('button', { name: "I'm not sure" }).click()
+      await page.getByRole('button', { name: 'Show me the answer' }).click()
+      await expect(page.getByText('✗ Not this time')).toBeVisible()
+      await shot(page, '08-feedback-missed', p)
+    } else if (index === 3 && question.answer.length >= 5 && !/^\d+$/.test(question.answer)) {
+      const word = question.answer.toLowerCase()
+      await answerBox.fill(word.slice(0, 2) + word.slice(3))
+      await page.getByRole('button', { name: 'Check' }).click()
+      await expect(page.getByText(/So close!/)).toBeVisible()
+    } else {
+      await answerBox.fill(question.answer.toUpperCase())
+      await page.getByRole('button', { name: 'Check' }).click()
+      await expect(page.getByText('✓ Correct')).toBeVisible()
+    }
+    await page.getByRole('button', { name: index + 1 === total ? 'See my score' : 'Next question' }).click()
+  }
+  await expect(page.getByRole('heading', { name: `${total - 1} of ${total} correct` })).toBeVisible()
+  await shot(page, '09-results', p)
+  expect(outside).toEqual([])
+
+  await page.getByRole('link', { name: 'Open the mentor view' }).click()
+  page.on('dialog', (dialog) => dialog.accept())
+  await expect(page.getByRole('heading', { name: 'Scores and missed words' })).toBeVisible()
+  await expect(page.getByText(quiz.questions[2].answer.toLowerCase(), { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  await shot(page, '10-mentor-students', p)
+
+  await page.getByRole('tab', { name: 'Sessions & hours' }).click()
+  await page.getByLabel('What did you work on?').fill('Heart and blood words')
+  await page.getByRole('button', { name: 'Save session' }).click()
+  await expect(page.getByText('Heart and blood words')).toBeVisible()
+  await expect(page.getByText('3 h 0 min').or(page.getByText('3 h 0'))).toHaveCount(0)
+  await shot(page, '11-mentor-sessions', p)
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download certificate (PDF)' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/\.pdf$/)
+  await file.saveAs(`${SHOTS}/${p}-certificate.pdf`)
 })
 
-test('demo still opens after an offline reload', async ({ page, context }) => {
-  await page.goto('/')
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready
-  })
-  await context.setOffline(true)
-  await page.reload()
-  await expect(page.getByRole('button', { name: 'Try the demo' })).toBeVisible()
-  await page.getByRole('button', { name: 'Try the demo' }).click()
-  await expect(page.getByRole('heading', { name: 'Hello Dev' })).toBeVisible()
-  await expect(page.getByText('Demo mode, sample data')).toBeVisible()
+test('sample page works and login page has only student and mentor', async ({ page }, info) => {
+  await page.goto('/demo/student')
+  await page.getByRole('button', { name: /How Plants Make Food/ }).click()
+  await page.getByRole('button', { name: 'Make my quiz' }).click()
+  await expect(page.getByText('Question 1 of 5')).toBeVisible()
+  await page.goto('/login')
+  await expect(page.getByRole('tab')).toHaveCount(2)
+  await expect(page.getByText(/parent|guardian/i)).toHaveCount(0)
+  await shot(page, '12-login', info.project.name)
 })

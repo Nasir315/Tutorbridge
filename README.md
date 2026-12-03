@@ -1,74 +1,48 @@
 # TutorBridge
 
-TutorBridge is a free helper for a school student and a college mentor. The student photographs a textbook page or pastes the words. The app makes a short quiz from those words only. The mentor can check the quiz, see what was missed, and talk about that page. It is not a chat that invents a lesson.
+College mentors help school students (Classes 6 to 10) learn from their own textbook.
 
-This is a student project for Anveshana. It is a prototype. It is designed to align with India's DPDP Act. That is not a claim that it is compliant.
+1. **Snap a page.** The student takes a photo of an English textbook page, or pastes the text.
+2. **Fill the blanks.** TutorBridge hides key words, one per sentence. The student types the word. Stuck? Four choices from the same page appear.
+3. **Mentor helps.** The college mentor sees each student's scores and missed words, logs mentoring sessions and downloads a certificate of hours.
 
-## Try the demo
+Live demo (no login): https://tutorbridge-demo.netlify.app/demo
 
-No install and no Supabase project are required.
+## How it works
+
+- **No AI.** The photo is read in the browser with [Tesseract.js](https://github.com/naptha/tesseract.js) (free, open source). The OCR files are served from this site (`/ocr`), not a CDN.
+- Simple rules then make the quiz (`src/quiz`): split into sentences, score words (terms after "called", repeated words, names, longer content words, numbers), skip small common words, blank one word per sentence, about 5 questions.
+- Answers are checked kindly: case and spaces do not matter, plurals count, and one small typo is fine in words of 5+ letters.
+- Choices are always other key words from the same page, of the same kind (names with names, numbers with numbers, naming words with naming words).
+- Photos stay in memory on the device. They are never uploaded or saved.
+
+## Accounts
+
+Only two kinds of login:
+
+- **Student:** username + 6-digit PIN made by their mentor. No email or phone.
+- **Mentor:** email + password.
+
+Supabase stores four tables: `mentors`, `students`, `quiz_attempts` (score and missed words) and `mentor_sessions`. Row level security keeps each student to their own data and each mentor to their own students. Student logins go through the `student-login` Edge Function, which maps the username to an internal address and locks a username for 15 minutes after 5 wrong PINs. The service role key is only used inside Edge Functions.
+
+If `VITE_SUPABASE_URL` is not set, the site still works: the demo runs fully in the browser and the Log in page says logins are off.
+
+## Run it
 
 ```bash
 npm install
-npm run dev
+npm run dev          # http://localhost:5173
+npm test             # quiz maker, answer checker, choice picker, and RLS rules in PGlite
+npm run typecheck && npm run lint && npm run build
+npm run e2e          # Playwright, phone and laptop; uses a real photo through OCR
 ```
 
-Open the site and press **Try the demo**. The same button is on the log-in page. One click opens a sample Class 8 student. A banner says **Demo mode, sample data**. Switch to the sample mentor or guardian from the banner. Nothing is saved. A refresh clears what you typed. The demo does not sign in to Supabase.
+`npm run e2e` uses the system Chrome and saves screenshots to `/workspace/tutorbridge-shots` (set `SHOTS_DIR` to change it). The test photo is made with `python3 scripts/make-test-page.py tests/fixtures/textbook-page.png`.
 
-`npm run build && npm run preview` serves the same demo as a static site.
+To use real logins, create a Supabase project, run `supabase db push`, deploy the two functions (`supabase functions deploy create-student student-login`), and set the two `VITE_` values from `.env.example`.
 
-## What a 12-year-old can tell a jury about the AI
+## Privacy
 
-1. You give the app a page from your book.
-2. The app reads the words. If a photo is too hard to read, it asks you to take it again. It does not guess the lesson.
-3. It writes a few questions. Each answer has to be in a sentence from that page.
-4. You can press "Show me where" and see that sentence.
-5. Your mentor can change a question and mark that they checked it.
-6. The screen says "Written by AI" on those answers.
+No ads. No tracking. Students give no email or phone number. Photos never leave the device. TutorBridge is designed to align with India's DPDP Act.
 
-The default helper is a pretend one called mock. It needs no key and it does not call the internet. A real company helper is only a stub until the owner turns it on. See `DECISIONS.md`.
-
-## Scripts
-
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Local site |
-| `npm run test` | Unit tests |
-| `npm run typecheck` | TypeScript |
-| `npm run lint` | ESLint |
-| `npm run build` | Static site in `dist/` |
-| `npm run e2e` | Playwright smoke test at 360px wide |
-| `npm run test:rls` | API checks against a running local Supabase |
-
-## Supabase (only when you leave the demo)
-
-Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Never commit that file. Never put the service role key in a `VITE_` variable.
-
-Local stack, after Docker is running:
-
-```bash
-supabase start
-supabase db reset
-npm run test:rls
-```
-
-`supabase/seed.sql` loads sample accounts. Student PINs and the adult password are written at the top of that file. They are for local demo only.
-
-Edge Function secrets, set on the project, not in the browser:
-
-- `AI_PROVIDER=mock`
-- `GENERATION_DAILY_LIMIT=10`
-
-`ingest-reading` must be deployed with JWT checks off. The config file already sets `verify_jwt` to false for that function.
-
-## Deploy
-
-The site is a static build. `vercel.json`, `netlify.toml`, and `public/_redirects` send unknown paths to `index.html`.
-
-- Vercel, Netlify, or Cloudflare Pages: publish `dist` after `npm run build`.
-- Leave the two `VITE_` variables empty if you only want the demo.
-- Add them in the host's environment when a Supabase project is ready, then build again.
-
-## Privacy in short
-
-No ads. No analytics. Students have a username and a PIN, not an email address you collect from them. Page photos are not kept. Guardians can withdraw consent and ask for deletion. Details are on the Privacy page and in `DECISIONS.md`.
+Built by A Mohammad Nasir ©

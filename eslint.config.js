@@ -1,27 +1,16 @@
 import js from '@eslint/js'
 import reactHooks from 'eslint-plugin-react-hooks'
-import reactRefresh from 'eslint-plugin-react-refresh'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  {
-    ignores: ['dist/**', 'node_modules/**', 'supabase/functions/**', '!supabase/functions/_shared/domain/**'],
-  },
+  { ignores: ['dist/**', 'dev-dist/**', 'node_modules/**', 'public/ocr/**', 'supabase/functions/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],
-    plugins: {
-      'react-hooks': reactHooks,
-      'react-refresh': reactRefresh,
-    },
-    rules: {
-      'react-refresh/only-export-components': 'off',
-    },
+    plugins: { 'react-hooks': reactHooks },
+    rules: { ...reactHooks.configs.recommended.rules },
   },
-  {
-    files: ['scripts/**/*.mjs'],
-    languageOptions: { globals: globals.node },
-  },
+  { files: ['scripts/**/*.mjs'], languageOptions: { globals: globals.node } },
 )

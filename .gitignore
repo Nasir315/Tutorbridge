@@ -11,3 +11,5 @@ coverage
 supabase/.temp
 supabase/.branches
 *.log
+public/ocr
+.netlify

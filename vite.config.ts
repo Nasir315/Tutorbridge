@@ -13,18 +13,25 @@ export default defineConfig({
       manifest: {
         name: 'TutorBridge',
         short_name: 'TutorBridge',
-        description: 'A textbook quiz checked by your college mentor.',
-        theme_color: '#2B50E6',
-        background_color: '#F5F8FC',
+        description: 'Fill-in-the-blank quizzes from your own textbook page, with a college mentor.',
+        theme_color: '#FFD400',
+        background_color: '#F7F5EF',
         display: 'standalone',
         start_url: '/',
-        icons: [
-          { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-        ],
+        icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,woff,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+        globIgnores: ['ocr/**'],
         navigateFallback: '/index.html',
+        runtimeCaching: [
+          {
+            // The OCR files are large, so they are cached the first time a photo is read.
+            urlPattern: ({ url }) => url.pathname.startsWith('/ocr/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'ocr-files', expiration: { maxEntries: 10 } },
+          },
+        ],
       },
     }),
   ],
