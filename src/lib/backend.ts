@@ -104,6 +104,7 @@ export function useMentorData(session: Session): MentorData & { loading: boolean
   const [students, setStudents] = useState<StudentSummary[]>([])
   const [sessions, setSessions] = useState<MentorSession[]>([])
   const [mentorName, setMentorName] = useState<string>((session.user.user_metadata?.name as string) || 'Mentor')
+  const [college, setCollege] = useState<string>(collegeFromSignUp(session) ?? '')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const db = requireSupabase()
@@ -111,7 +112,7 @@ export function useMentorData(session: Session): MentorData & { loading: boolean
 
   const refresh = useCallback(async () => {
     const [mentorRow, studentRows, sessionRows] = await Promise.all([
-      db.from('mentors').select('name').eq('id', mentorId).maybeSingle(),
+      db.from('mentors').select('name, college').eq('id', mentorId).maybeSingle(),
       db.from('students').select('id, username, display_name, class_level, quiz_attempts(id, title, score, total, missed_words, created_at)').order('display_name'),
       db.from('mentor_sessions').select('id, session_date, minutes, topic, student_id, source, session_attendance(students(display_name))').order('session_date', { ascending: false }),
     ])
@@ -120,6 +121,7 @@ export function useMentorData(session: Session): MentorData & { loading: boolean
       await db.from('mentors').insert({ id: mentorId, name: mentorName, college: collegeFromSignUp(session) })
     } else {
       setMentorName(mentorRow.data.name)
+      if (mentorRow.data.college) setCollege(mentorRow.data.college)
     }
     if (studentRows.error || sessionRows.error) setError('Could not load your students. Please refresh.')
     setStudents(
@@ -146,6 +148,8 @@ export function useMentorData(session: Session): MentorData & { loading: boolean
 
   return {
     mentorName,
+    college,
+    demo: false,
     students,
     sessions,
     loading,

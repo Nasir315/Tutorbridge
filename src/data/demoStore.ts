@@ -99,6 +99,8 @@ export function useDemoMentor(): MentorData & { reset: () => void } {
 
   return {
     mentorName: 'Meera',
+    college: 'RV College of Engineering',
+    demo: true,
     students: state.students,
     sessions: [...state.sessions].sort((a, b) => b.date.localeCompare(a.date)),
     async createStudent(input) {

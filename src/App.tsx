@@ -4,6 +4,7 @@ import { MentorHome, NotFound, Privacy, StudentHome } from './pages/Accounts'
 import { ClassesHome, DemoLive, DemoMentorClasses, DemoStudentClasses, LivePage } from './pages/Classes'
 import { DemoHome, DemoMentor, DemoStudent } from './pages/Demo'
 import { HowItWorks } from './pages/HowItWorks'
+import { VerifyCertificate } from './pages/VerifyCertificate'
 import { JoinWithCodePage } from './pages/JoinWithCode'
 import { Landing } from './pages/Landing'
 import { Login } from './pages/Login'
@@ -39,6 +40,7 @@ export function App() {
       <Route path="/classes" element={<ClassesHome />} />
       <Route path="/live/:roomId" element={<LivePage />} />
       <Route path="/join" element={<JoinWithCodePage />} />
+      <Route path="/verify/*" element={<VerifyCertificate />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   )
