@@ -223,7 +223,7 @@ test('demo accounts: own names, photo quiz, scores across devices, classes and a
     await mentor.goto(verifyUrl)
     await expect(mentor.getByRole('heading', { name: 'Read a TutorBridge certificate' })).toBeVisible()
     await expect(mentor.getByText('This is a demo certificate, made in the TutorBridge demo.')).toBeVisible()
-    await expect(mentor.getByText('Meenakshi')).toBeVisible()
+    await expect(mentor.getByRole('definition').filter({ hasText: 'Meenakshi' })).toBeVisible()
     await shot(mentor, '19-verify-certificate', info)
 
     // A stranger cannot open the live link; Asha deletes her demo data.
