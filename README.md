@@ -59,7 +59,7 @@ The same explanation is in the app at `/how-it-works`.
 ## Features
 
 **Students**
-- Photo of a page with the phone camera (or choose a photo, or paste text). Clear progress while the page is read: *Straightening and brightening the photo → Getting the word reader ready → Reading the words*.
+- Photo of a page with the phone camera (or upload a photo, type or paste the text, or use a sample page). Clear progress while the page is read: *Straightening and brightening the photo → Getting the word reader ready → Reading the words*.
 - Check and fix the words read from the photo before the quiz starts. A warning appears when the photo was hard to read.
 - Fill-in-the-blank quiz: about 5 questions, one blank per sentence. Kind answer checking: case and spaces do not matter, plurals count, one small typo is fine in longer words.
 - Stuck? "I'm not sure" shows choices of the same kind (names with names, numbers with numbers) taken from the same page.
