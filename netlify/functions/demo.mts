@@ -14,8 +14,26 @@ const query: Query = async (text, params = []) => {
   return result.rows as never
 }
 
+let salt: Promise<string> | null = null
+
+/** DEMO_HASH_SALT if set, or a random secret kept in the database. */
+function hashSalt(): Promise<string> {
+  salt ??= (async () => {
+    const fromEnv = Netlify.env.get('DEMO_HASH_SALT')
+    if (fromEnv) return fromEnv
+    const made = crypto.randomUUID() + crypto.randomUUID()
+    await query('insert into demo_secret (id, salt) values (1, $1) on conflict (id) do nothing', [made])
+    const [row] = await query<{ salt: string }>('select salt from demo_secret where id = 1')
+    return row.salt
+  })().catch((error) => {
+    salt = null
+    throw error
+  })
+  return salt
+}
+
 export default async (request: Request, context: Context) => {
-  const api = createApi({ query, ip: context.ip ?? 'unknown', salt: Netlify.env.get('DEMO_HASH_SALT') ?? context.site?.id ?? 'tutorbridge' })
+  const api = createApi({ query, ip: context.ip ?? 'unknown', salt: await hashSalt() })
   return api.handle(request)
 }
 

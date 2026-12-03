@@ -106,3 +106,9 @@ create table demo_rate (
   at timestamptz not null default now()
 );
 create index demo_rate_bucket on demo_rate (bucket, at);
+
+-- A random secret made on first use, mixed into IP hashes for rate limits.
+create table demo_secret (
+  id int primary key check (id = 1),
+  salt text not null
+);
