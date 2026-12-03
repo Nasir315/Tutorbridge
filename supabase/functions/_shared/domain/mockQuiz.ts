@@ -1,5 +1,5 @@
 import { normaliseText } from './normalise.ts'
-import { classifyInput, safeExperiment, type HomeExperiment } from './safety.ts'
+import { classifyInput, experimentBlocked, safeExperiment, type HomeExperiment } from './safety.ts'
 import type { Difficulty, GenOptions, QuizDraft, QuizQuestion, QuestionType } from './types.ts'
 import { validateQuestion } from './validateQuiz.ts'
 
@@ -173,6 +173,13 @@ export function answerWhy(question: string, language: 'en' | 'kn'): {
 } {
   const kind = classifyInput(question)
   if (kind !== 'ok') return { kind, answer: '', experiment: null }
+  if (experimentBlocked(question)) {
+    return {
+      kind: 'ok',
+      answer: 'I will not suggest that. No fire, no chemicals, no mains electricity, and no sharp tools.',
+      experiment: null,
+    }
+  }
   const termMatch = question.match(/[A-Za-z]{6,}/)
   const term = termMatch?.[0] ?? 'school topic'
   const english = `Here is a short idea to check with your mentor. It stays close to a school topic (${term}).`

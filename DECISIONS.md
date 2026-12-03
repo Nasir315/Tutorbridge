@@ -83,17 +83,28 @@ Kannada UI strings and Kannada quiz explanations are drafts. Open: a Kannada spe
 
 Author and committer are set to `Nasir315 <209900427+Nasir315@users.noreply.github.com>`. The environment's default identity is Cursor Agent, so each commit overrides it. A managed hook may add `Co-authored-by: Nasir315 <Nasir315@users.noreply.github.com>`. Hooks are not bypassed. No other co-author is added.
 
+## Local Supabase
+
+`supabase start` failed at first because container-to-container TCP timed out. Postgres was listening, but `iptables-legacy` had `FORWARD` policy `DROP` and did not accept the Supabase bridge. `sudo iptables-legacy -P FORWARD ACCEPT` fixed that on this machine. It is an environment fix, not a repo change. After that, CLI 3.5.0 applied both migrations and `seed.sql`.
+
+`username@students.tutorbridge.invalid` with a 6-digit PIN worked: `create-student` as the seed admin, then `student-login`, then the seed user `dev` / `111111`.
+
 ## Tested in this environment
 
-Final run, in order, all exited 0:
+Final run, all exited 0:
 
 - `npx tsc --noEmit`
 - `npx eslint .`
-- `npx vitest run`: 2 files, 20 tests passed.
-- `npx playwright test`: 2 tests passed at 360×800 against `vite preview` of `npm run build`. Covered Try the demo, the sample banner, mentor before/after text, guardian, reset, the 404 footer, and paste → quiz → Show me where.
+- `npx vitest run`: 2 files, 20 tests.
+- `npx playwright test`: 2 tests at 360×800 against the production preview. One walks the demo (home, revision, weak topics, PIN confirm, quiz hint / show-me-where / simpler / results, How it thinks, Ask why, safe experiment, unsafe refusal, Kannada read-aloud fallback, scan of a PNG, kit graphs, predict/measure/explain, data quiz, mentor edit and approve, note, weekly goal, worksheet minutes, evidence CSV, activity CSV and PDF, certificate PDF, print report, guardian withdraw and delete, `/verify/TB-DEMO-7K2P`, reset) and asserts no request URL contains `supabase.co` or port `54321`. The other loads the app, waits for the service worker, goes offline, reloads, and opens the demo.
+- `supabase test db`: pgTAP file, 9 tests passed.
+- `npm run test:rls`: 8 API checks passed.
+- Direct calls on the local functions URL: `generate-quiz` returned 5 questions; `ingest-reading` returned 200, 401, 429, and 400 for a temperature of 99. An anonymous client could read a public certificate row and could not read a private one.
 
 ## Not tested here
 
-- `supabase start` failed. Docker 29.1.3 and Supabase CLI 3.5.0 were installed. Images downloaded. The database container reached healthy, then the one-off schema migrate container exited 1. An earlier log showed `Realtime.Repo` dropping a connection after 14993ms while initialising the schema. Migrations, `seed.sql`, `npm run test:rls`, and Edge Functions were not executed against a live database.
-- PDF download buttons, the public `/verify/TB-DEMO-7K2P` page in a browser, the 60 second kit refresh, speech synthesis, and a physical ESP32 were not exercised.
-- Password policy for a 6-digit PIN was not exercised against GoTrue. Local config already sets minimum length 6 and empty password requirements.
+- A physical ESP32, and whether the example GPIO numbers match a particular board.
+- The 60 second kit refresh timer (the button that switches 6 hours / 3 days was clicked).
+- Speech audio itself. The missing-Kannada-voice note was shown. A phone with a Kannada voice was not used.
+- The live (non-demo) screens in a browser. Login and the functions above were called through the API.
+- There is no separate `issue-certificate` Edge Function. The demo downloads a PDF in the browser. The local check inserted a certificate with the service role and read it back through row level security.

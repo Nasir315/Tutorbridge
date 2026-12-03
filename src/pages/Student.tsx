@@ -70,7 +70,8 @@ function SessionConfirm() {
   const [pin, setPin] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const waiting = app.db.sessions.find((session) => session.studentId === app.me?.id && !session.confirmedByStudent && !session.guardianConfirmed)
-  if (!waiting || !app.me) return null
+  if (!app.me) return null
+  if (!waiting) return message ? <p role="status">{message}</p> : null
   return (
     <form className="card stack" onSubmit={(event) => {
       event.preventDefault()

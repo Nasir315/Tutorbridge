@@ -151,6 +151,25 @@ export function MentorStudent() {
             </div>
           )
         })}
+        <button className="btn ghost" type="button" onClick={() => {
+          const rows = app.db.assessments.filter((item) => item.studentId === student.id).map((item) => ({
+            research_code: student.researchCode,
+            chapter: item.chapter,
+            kind: item.kind,
+            score: item.score,
+            minutes: item.minutes ?? '',
+            taken_at: item.takenAt,
+          }))
+          const header = Object.keys(rows[0] ?? {})
+          const csv = [header.join(','), ...rows.map((row) => header.map((key) => JSON.stringify(row[key as keyof typeof row] ?? '')).join(','))].join('\n')
+          const blob = new Blob([csv], { type: 'text/csv' })
+          const url = URL.createObjectURL(blob)
+          const link = document.createElement('a')
+          link.href = url
+          link.download = 'tutorbridge-evidence.csv'
+          link.click()
+          URL.revokeObjectURL(url)
+        }}>Download evidence CSV</button>
       </section>
       <section className="card stack">
         <h2>Curiosity Kit</h2>

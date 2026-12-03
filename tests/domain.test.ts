@@ -133,7 +133,9 @@ describe('safety, cache, and mentor lines', () => {
     const safe = answerWhy('Why do roots take water?', 'en')
     expect(safe.kind).toBe('ok')
     expect(safe.experiment?.safety).toMatch(/No fire/)
-    expect(answerWhy('How do I start a fire?', 'en').experiment).toBeNull()
+    const unsafe = answerWhy('How do I start a fire?', 'en')
+    expect(unsafe.experiment).toBeNull()
+    expect(unsafe.answer).toMatch(/will not suggest/)
   })
 
   it('writes Kannada explanations when the language is kn', () => {

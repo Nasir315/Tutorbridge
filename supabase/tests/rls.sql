@@ -4,7 +4,7 @@
 
 begin;
 
-select plan(8);
+select plan(9);
 
 select is(
   (
@@ -43,7 +43,7 @@ values ('aaaaaaaa-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-0000000
 insert into public.guardians_children (guardian_id, student_id)
 values ('aaaaaaaa-0000-4000-8000-000000000004', 'aaaaaaaa-0000-4000-8000-000000000001');
 
-insert into public.subjects (id, name) values ('aaaaaaaa-0000-4000-8000-000000000010', 'Science');
+insert into public.subjects (id, name) values ('aaaaaaaa-0000-4000-8000-000000000010', 'RLS Science');
 
 insert into public.source_texts (id, student_id, text, language, class_level, subject_id, hash)
 values (
