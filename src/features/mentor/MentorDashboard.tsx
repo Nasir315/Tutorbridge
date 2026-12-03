@@ -56,7 +56,7 @@ function Students({ data }: { data: MentorData }) {
       <section className="box p-5 lg:p-6">
         <div className="mb-4 flex items-baseline justify-between">
           <h2 className="text-2xl font-extrabold">Scores and missed words</h2>
-          <p className="label hidden sm:block">{data.students.length} students</p>
+          <p className="label hidden sm:block">{data.students.length} {data.students.length === 1 ? 'student' : 'students'}</p>
         </div>
         {data.students.length === 0 && <p className="font-semibold">No students yet. Add one with the form.</p>}
 
@@ -240,7 +240,7 @@ function Sessions({ data }: { data: MentorData }) {
         <section className="box p-5 lg:p-6">
           <p className="label">Total mentoring time</p>
           <p className="mt-1 text-5xl font-extrabold">{formatHours(total)}</p>
-          <p className="mt-1 font-semibold">{data.sessions.length} sessions logged</p>
+          <p className="mt-1 font-semibold">{data.sessions.length} {data.sessions.length === 1 ? 'session' : 'sessions'} logged</p>
           {verifiedMinutes(data.sessions) > 0 && (
             <p className="mt-1 text-sm font-bold"><span className="chip">Verified live classes</span> {formatHours(verifiedMinutes(data.sessions))}</p>
           )}
