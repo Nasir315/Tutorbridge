@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Notice } from '../../components/Layout'
 import { SAMPLE_PAGES } from '../../data/samples'
 import { readPhoto, type OcrStage } from '../../lib/ocr'
-import { makeQuiz, type Quiz } from '../../quiz/makeQuiz'
+import type { Quiz } from '../../quiz/makeQuiz'
 
 type Step = 'pick' | 'reading' | 'review'
 
@@ -12,6 +12,7 @@ export function MakeQuiz({ onReady }: { onReady: (quiz: Quiz) => void }) {
   const [fromPhoto, setFromPhoto] = useState(false)
   const [progress, setProgress] = useState<{ stage: OcrStage; value: number }>({ stage: 'loading', value: 0 })
   const [error, setError] = useState('')
+  const [building, setBuilding] = useState(false)
   const cameraInput = useRef<HTMLInputElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -34,13 +35,23 @@ export function MakeQuiz({ onReady }: { onReady: (quiz: Quiz) => void }) {
     }
   }
 
-  function build() {
-    const quiz = makeQuiz(text)
-    if (quiz.questions.length < 2) {
-      setError('We need a few full sentences to make a quiz. Add more text from the page.')
-      return
+  async function build() {
+    setError('')
+    setBuilding(true)
+    try {
+      // The word-ranking model and its word list load only when needed, to keep the first page fast.
+      const { makeQuiz } = await import('../../quiz/makeQuiz')
+      const quiz = makeQuiz(text)
+      if (quiz.questions.length < 1) {
+        setError('We could not find a key word to hide. Add a few full sentences from the page.')
+        return
+      }
+      onReady(quiz)
+    } catch {
+      setError('Sorry, something went wrong. Check your internet and try again.')
+    } finally {
+      setBuilding(false)
     }
-    onReady(quiz)
   }
 
   if (step === 'reading') {
@@ -68,9 +79,9 @@ export function MakeQuiz({ onReady }: { onReady: (quiz: Quiz) => void }) {
           <textarea id="page-text" className="field min-h-72 leading-relaxed" value={text} onChange={(event) => setText(event.target.value)} />
         </section>
         <section className="box flex flex-col gap-4 p-5 lg:p-8">
-          <p className="text-lg font-semibold">We will hide one key word in some sentences. You fill in the blanks.</p>
+          <p className="text-lg font-semibold">We rank every word and hide the most important one in some sentences. You fill in the blanks.</p>
           {error && <Notice tone="error">{error}</Notice>}
-          <button type="button" className="btn btn-primary w-full" onClick={build}>Make my quiz</button>
+          <button type="button" className="btn btn-primary w-full" onClick={build} disabled={building || !text.trim()}>{building ? 'Making your quiz…' : 'Make my quiz'}</button>
           <button type="button" className="btn w-full" onClick={() => { setStep('pick'); setText(''); setError('') }}>Start again</button>
           {fromPhoto && <p className="text-sm font-semibold text-muted">Your photo has already been thrown away. Only this text is used.</p>}
         </section>

@@ -165,6 +165,7 @@ export function QuizRunner({ quiz, onFinish, onNewPage, resultsNote }: { quiz: Q
               <Blank question={question} filled />
             </blockquote>
             <p className="mt-4 text-sm font-semibold text-muted">From: {quiz.title}</p>
+            {question.why && <p className="mt-1 text-sm font-medium text-muted" data-testid="why-word">Why this word? {question.why}.</p>}
           </section>
         </div>
         <div className="lg:hidden">

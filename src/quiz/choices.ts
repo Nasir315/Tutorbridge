@@ -32,14 +32,11 @@ function nearbyNumbers(answer: string): string[] {
  */
 export function pickChoices(answer: KeyWord, pool: KeyWord[], sentence: string, total = 4): string[] {
   const sentenceKeys = new Set((sentence.match(/[A-Za-z]+|\d+/g) ?? []).map((word) => singular(word)))
-  const others = pool.filter(
-    (item) =>
-      item.key !== answer.key &&
-      !sentenceKeys.has(item.key) &&
-      levenshtein(item.key, answer.key) > 2 &&
-      !item.key.startsWith(answer.key) &&
-      !answer.key.startsWith(item.key),
-  )
+  const unlike = (item: KeyWord) =>
+    item.key !== answer.key && levenshtein(item.key, answer.key) > 2 && !item.key.startsWith(answer.key) && !answer.key.startsWith(item.key)
+  let others = pool.filter((item) => unlike(item) && !sentenceKeys.has(item.key))
+  // A very short passage (one sentence) has no other key words, so use the other key words of the sentence itself.
+  if (others.length < 2) others = pool.filter(unlike)
 
   const wanted = total - 1
   let picks: string[]
