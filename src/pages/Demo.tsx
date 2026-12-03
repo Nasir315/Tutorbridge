@@ -7,15 +7,23 @@ import { MakeQuiz } from '../features/quiz/MakeQuiz'
 import { QuizRunner } from '../features/quiz/QuizRunner'
 import type { Quiz } from '../quiz/makeQuiz'
 
-function DemoBar({ active }: { active: 'student' | 'mentor' }) {
+export function DemoBar({ active, page = 'home' }: { active: 'student' | 'mentor'; page?: 'home' | 'classes' }) {
+  const other = active === 'student' ? 'mentor' : 'student'
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <p className="label inline-flex w-fit items-center gap-2 rounded-md border-2 border-ink bg-sun px-2 py-1">
         Demo · {active === 'student' ? 'You are Ravi, Class 7' : 'You are Meera, a mentor'}
       </p>
-      <Link to={active === 'student' ? '/demo/mentor' : '/demo/student'} className="text-sm font-extrabold underline">
-        {active === 'student' ? 'Switch to mentor view →' : 'Switch to student view →'}
-      </Link>
+      <div className="flex flex-wrap items-center gap-4">
+        {page === 'home' ? (
+          <Link to={`/demo/${active}/classes`} className="btn btn-small">Classes &amp; Live Classes</Link>
+        ) : (
+          <Link to={`/demo/${active}`} className="text-sm font-extrabold underline">{active === 'student' ? '← Quizzes' : '← Students & sessions'}</Link>
+        )}
+        <Link to={page === 'home' ? `/demo/${other}` : `/demo/${other}/classes`} className="text-sm font-extrabold underline">
+          {active === 'student' ? 'Switch to mentor view →' : 'Switch to student view →'}
+        </Link>
+      </div>
     </div>
   )
 }
@@ -40,6 +48,18 @@ export function DemoHome() {
           <span className="btn mt-5 w-full">Start as a mentor</span>
         </Link>
       </div>
+      <section className="box mt-6 p-6">
+        <p className="label">New · Classes</p>
+        <h2 className="mt-2 text-2xl font-extrabold">Classes &amp; Live Classes</h2>
+        <p className="mt-2 max-w-3xl font-medium">
+          Mentors make a class. Students find a mentor or ask for help. Then they meet in a live class inside TutorBridge.
+          Open the mentor and the student in two tabs to see the live class connect.
+        </p>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <Link to="/demo/mentor/classes" className="btn btn-primary">Classes as Meera (mentor)</Link>
+          <Link to="/demo/student/classes" className="btn">Classes as Ravi (student)</Link>
+        </div>
+      </section>
     </Page>
   )
 }

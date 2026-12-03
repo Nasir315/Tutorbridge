@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Notice } from '../../components/Layout'
 import { downloadCertificate } from '../../lib/certificate'
-import { PIN_RULE, USERNAME_RULE, formatHours, makePin, totalMinutes, weakWords, type MentorData, type StudentSummary } from './types'
+import { PIN_RULE, USERNAME_RULE, formatHours, makePin, totalMinutes, verifiedMinutes, weakWords, type MentorData, type StudentSummary } from './types'
 
 type Tab = 'students' | 'sessions'
 
@@ -241,6 +241,9 @@ function Sessions({ data }: { data: MentorData }) {
           <p className="label">Total mentoring time</p>
           <p className="mt-1 text-5xl font-extrabold">{formatHours(total)}</p>
           <p className="mt-1 font-semibold">{data.sessions.length} sessions logged</p>
+          {verifiedMinutes(data.sessions) > 0 && (
+            <p className="mt-1 text-sm font-bold"><span className="chip">Verified live classes</span> {formatHours(verifiedMinutes(data.sessions))}</p>
+          )}
           <button
             type="button"
             className="btn btn-primary mt-4 w-full"
@@ -284,8 +287,10 @@ function Sessions({ data }: { data: MentorData }) {
             <li key={session.id} className="flex items-center justify-between gap-3 rounded-md border-2 border-ink p-3">
               <div>
                 <p className="font-extrabold">{session.topic}</p>
+                {session.source === 'live' && <span className="chip mt-1">Verified live class</span>}
                 <p className="text-sm text-muted">
                   {shortDate(session.date)} · {formatHours(session.minutes)}{nameOf(session.studentId) ? ` · ${nameOf(session.studentId)}` : ''}
+                  {session.attendees?.length && !nameOf(session.studentId) ? ` · ${session.attendees.join(', ')}` : ''}
                 </p>
               </div>
               <button type="button" className="btn btn-small shrink-0" onClick={() => { if (window.confirm('Delete this session?')) void data.removeSession(session.id) }} aria-label={`Delete session ${session.topic}`}>

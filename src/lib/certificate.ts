@@ -1,4 +1,4 @@
-import { formatHours, totalMinutes, type MentorSession } from '../features/mentor/types'
+import { formatHours, totalMinutes, verifiedMinutes, type MentorSession } from '../features/mentor/types'
 
 function niceDate(iso: string): string {
   return new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -48,8 +48,16 @@ export async function downloadCertificate(mentorName: string, sessions: MentorSe
   const range = dates.length ? `across ${sessions.length} session${sessions.length === 1 ? '' : 's'}, from ${niceDate(dates[0])} to ${niceDate(dates[dates.length - 1])}.` : 'No sessions logged yet.'
   doc.text(range, width / 2 - 3, 122, { align: 'center' })
 
+  const verified = verifiedMinutes(sessions)
+  if (verified > 0) {
+    doc.setFont('helvetica', 'bold')
+    doc.text(`Of this, ${formatHours(verified)} ${verified === 1 ? 'was' : 'were'} verified live classes held in TutorBridge.`, width / 2 - 3, 134, { align: 'center' })
+    doc.setFont('helvetica', 'normal')
+  }
+
   doc.setFontSize(10)
-  doc.text('Hours are logged by the mentor in TutorBridge. This is a record of time, not a grade or an official award.', width / 2 - 3, 150, { align: 'center' })
+  doc.text('Verified hours come from live classes in TutorBridge (real minutes and attendance). Other hours are logged by the mentor.', width / 2 - 3, 146, { align: 'center' })
+  doc.text('This is a record of time, not a grade or an official award.', width / 2 - 3, 152, { align: 'center' })
   doc.text(`Made on ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}`, 22, height - 26)
   doc.setFont('helvetica', 'bold')
   doc.text('Built by A Mohammad Nasir ©', width - 25, height - 26, { align: 'right' })

@@ -48,11 +48,30 @@ export async function mentorLogin(email: string, password: string): Promise<void
   if (error) throw new Error('That email or password is not right.')
 }
 
-export async function mentorSignUp(name: string, email: string, password: string): Promise<'signed-in' | 'check-email'> {
+export async function mentorSignUp(name: string, email: string, password: string, college = ''): Promise<'signed-in' | 'check-email'> {
   const db = requireSupabase()
-  const { data, error } = await db.auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim() } } })
+  const { data, error } = await db.auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim(), college: college.trim().slice(0, 100) } } })
   if (error) throw new Error(error.message)
   return data.session ? 'signed-in' : 'check-email'
+}
+
+/** College name typed at sign-up, if any (2 to 100 letters). */
+export function collegeFromSignUp(session: Session): string | null {
+  const college = String(session.user.user_metadata?.college ?? '').trim().slice(0, 100)
+  return college.length >= 2 ? college : null
+}
+
+/** Student makes their own account with a Class code from their teacher. */
+export async function joinWithCode(input: { code: string; displayName: string; username: string; classLevel: number; pin: string }): Promise<void> {
+  const db = requireSupabase()
+  const { data, error } = await db.functions.invoke('join-with-code', {
+    body: { ...input, code: input.code.trim().toUpperCase(), username: input.username.trim().toLowerCase(), displayName: input.displayName.trim() },
+  })
+  if (error) throw new Error(await functionError(error))
+  if (data?.access_token) {
+    const { error: sessionError } = await db.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token })
+    if (sessionError) throw new Error('Your account is ready. Please log in.')
+  }
 }
 
 export async function logOut() {
@@ -94,11 +113,11 @@ export function useMentorData(session: Session): MentorData & { loading: boolean
     const [mentorRow, studentRows, sessionRows] = await Promise.all([
       db.from('mentors').select('name').eq('id', mentorId).maybeSingle(),
       db.from('students').select('id, username, display_name, class_level, quiz_attempts(id, title, score, total, missed_words, created_at)').order('display_name'),
-      db.from('mentor_sessions').select('id, session_date, minutes, topic, student_id').order('session_date', { ascending: false }),
+      db.from('mentor_sessions').select('id, session_date, minutes, topic, student_id, source, session_attendance(students(display_name))').order('session_date', { ascending: false }),
     ])
     if (!mentorRow.data) {
       // First login after sign-up: make the mentor row.
-      await db.from('mentors').insert({ id: mentorId, name: mentorName })
+      await db.from('mentors').insert({ id: mentorId, name: mentorName, college: collegeFromSignUp(session) })
     } else {
       setMentorName(mentorRow.data.name)
     }
@@ -112,9 +131,12 @@ export function useMentorData(session: Session): MentorData & { loading: boolean
         attempts: ((row.quiz_attempts ?? []) as AttemptRow[]).map(toAttempt).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       })),
     )
-    setSessions((sessionRows.data ?? []).map((row) => ({ id: row.id, date: row.session_date, minutes: row.minutes, topic: row.topic, studentId: row.student_id })))
+    setSessions((sessionRows.data ?? []).map((row) => ({
+      id: row.id, date: row.session_date, minutes: row.minutes, topic: row.topic, studentId: row.student_id, source: row.source,
+      attendees: ((row.session_attendance ?? []) as unknown as { students: { display_name: string } | null }[]).map((item) => item.students?.display_name ?? '').filter(Boolean),
+    })))
     setLoading(false)
-  }, [db, mentorId, mentorName])
+  }, [db, mentorId, mentorName, session])
 
   useEffect(() => {
     // Load once per mentor; later changes call refresh() themselves.

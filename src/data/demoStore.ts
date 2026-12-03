@@ -80,6 +80,16 @@ export function recordDemoAttempt(outcome: QuizOutcome) {
   })
 }
 
+/** A live class that ended in the demo: saved as a verified live class session. */
+export function recordDemoLiveSession(input: { minutes: number; topic: string; studentId: string | null; attendees: string[] }) {
+  const state = load()
+  const session: MentorSession = {
+    id: newId(), date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),
+    minutes: input.minutes, topic: input.topic, studentId: input.studentId, source: 'live', attendees: input.attendees,
+  }
+  save({ ...state, sessions: [session, ...state.sessions] })
+}
+
 export function useDemoMentor(): MentorData & { reset: () => void } {
   const [state, setState] = useState<DemoState>(load)
   const update = useCallback((next: DemoState) => {

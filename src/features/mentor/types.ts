@@ -21,6 +21,10 @@ export interface MentorSession {
   minutes: number
   topic: string
   studentId: string | null
+  /** 'live' sessions were saved by a Live Class when the mentor ended it: real minutes and real attendance. */
+  source?: 'manual' | 'live'
+  /** First names of the students who came to a live class. */
+  attendees?: string[]
 }
 
 export interface NewStudent {
@@ -56,6 +60,10 @@ export function weakWords(attempts: Attempt[], limit = 6): string[] {
 
 export function totalMinutes(sessions: MentorSession[]): number {
   return sessions.reduce((sum, session) => sum + session.minutes, 0)
+}
+
+export function verifiedMinutes(sessions: MentorSession[]): number {
+  return totalMinutes(sessions.filter((session) => session.source === 'live'))
 }
 
 export function formatHours(minutes: number): string {
