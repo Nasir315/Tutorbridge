@@ -9,12 +9,14 @@ async function shot(page: Page, name: string, project: string) {
 }
 
 /** Records any request that leaves this site. The demo should make none. */
+const SITE = new URL(process.env.BASE_URL ?? 'http://127.0.0.1:4173').hostname
+
 function watchOutside(page: Page): string[] {
   const outside: string[] = []
   page.on('request', (request) => {
     const url = new URL(request.url())
     if (['blob:', 'data:'].includes(url.protocol)) return
-    if (!['127.0.0.1', 'localhost', new URL(page.url() || request.url()).hostname].includes(url.hostname)) outside.push(request.url())
+    if (![SITE, '127.0.0.1', 'localhost'].includes(url.hostname)) outside.push(request.url())
   })
   return outside
 }
