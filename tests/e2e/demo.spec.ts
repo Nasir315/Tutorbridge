@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { makeQuiz } from '../../src/quiz/makeQuiz'
+import { readCertificateQr } from '../helpers/readCertificateQr'
 import { wordAccuracy } from '../../src/lib/wordAccuracy'
 
 const SHOTS = process.env.SHOTS_DIR ?? '/workspace/tutorbridge-shots'
@@ -99,7 +100,15 @@ test('landing, real photo OCR, quiz, feedback, results and mentor view', async (
   await page.getByRole('button', { name: 'Download certificate (PDF)' }).click()
   const file = await download
   expect(file.suggestedFilename()).toMatch(/\.pdf$/)
-  await file.saveAs(`${SHOTS}/${p}-certificate.pdf`)
+  const pdfPath = `${SHOTS}/${p}-certificate.pdf`
+  await file.saveAs(pdfPath)
+  const verifyUrl = readCertificateQr(pdfPath, `${SHOTS}/${p}-cert-qr`)
+  expect(verifyUrl).toContain('/verify/')
+  await page.goto(verifyUrl)
+  await expect(page.getByRole('heading', { name: 'Read a TutorBridge certificate' })).toBeVisible()
+  await expect(page.getByText('This is a demo certificate, made in the TutorBridge demo.')).toBeVisible()
+  await expect(page.getByText('Certificate of Mentoring')).toBeVisible()
+  await shot(page, '12-verify-certificate', p)
 })
 
 test('sample page works and login page has only student and mentor', async ({ page }, info) => {

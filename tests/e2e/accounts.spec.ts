@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { makeQuiz } from '../../src/quiz/makeQuiz'
+import { readCertificateQr } from '../helpers/readCertificateQr'
 
 /**
  * Demo accounts, end to end: a mentor and a student with their own names, each in their own browser
@@ -215,7 +216,15 @@ test('demo accounts: own names, photo quiz, scores across devices, classes and a
     await mentor.getByRole('button', { name: 'Download certificate (PDF)' }).click()
     const file = await download
     expect(file.suggestedFilename()).toMatch(/\.pdf$/)
-    await file.saveAs(`${SHOTS}/${info.project.name}-certificate.pdf`)
+    const pdfPath = `${SHOTS}/${info.project.name}-certificate.pdf`
+    await file.saveAs(pdfPath)
+    const verifyUrl = readCertificateQr(pdfPath, `${SHOTS}/${info.project.name}-cert-qr`)
+    expect(verifyUrl).toContain('/verify/')
+    await mentor.goto(verifyUrl)
+    await expect(mentor.getByRole('heading', { name: 'Read a TutorBridge certificate' })).toBeVisible()
+    await expect(mentor.getByText('This is a demo certificate, made in the TutorBridge demo.')).toBeVisible()
+    await expect(mentor.getByText('Meenakshi')).toBeVisible()
+    await shot(mentor, '19-verify-certificate', info)
 
     // A stranger cannot open the live link; Asha deletes her demo data.
     await student.goto('/try/student')
