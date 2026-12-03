@@ -44,6 +44,10 @@ export interface NewSession {
 /** What the mentor screen needs. The demo keeps it in this browser; real accounts use Supabase. */
 export interface MentorData {
   mentorName: string
+  /** College name, if the mentor typed one at sign-up. */
+  college?: string
+  /** True for the in-browser demo and try-it accounts, so the PDF is watermarked. */
+  demo?: boolean
   students: StudentSummary[]
   sessions: MentorSession[]
   createStudent: (input: NewStudent) => Promise<void>

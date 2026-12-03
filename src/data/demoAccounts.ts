@@ -186,6 +186,8 @@ export function useDemoAccountMentorData(): MentorData & { loading: boolean; err
     loading: !data && !error,
     error,
     mentorName: data?.mentorName ?? '',
+    college: '',
+    demo: true,
     students: data?.students ?? [],
     sessions: data?.sessions ?? [],
     async createStudent(input) {

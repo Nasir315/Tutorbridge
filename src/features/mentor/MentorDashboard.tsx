@@ -248,11 +248,18 @@ function Sessions({ data }: { data: MentorData }) {
             type="button"
             className="btn btn-primary mt-4 w-full"
             disabled={!data.sessions.length}
-            onClick={() => downloadCertificate(data.mentorName, data.sessions)}
+            onClick={() => void downloadCertificate({
+              mentorName: data.mentorName,
+              college: data.college,
+              sessions: data.sessions,
+              studentCount: data.students.length,
+              demo: data.demo,
+              origin: window.location.origin,
+            })}
           >
             Download certificate (PDF)
           </button>
-          <p className="mt-2 text-sm text-muted">The certificate lists the hours you logged here.</p>
+          <p className="mt-2 text-sm text-muted">The certificate lists total hours, verified live-class hours, and hours you logged yourself.</p>
         </section>
         <section className="box p-5 lg:p-6">
           <h2 className="text-2xl font-extrabold">Log a session</h2>
