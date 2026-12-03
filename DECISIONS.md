@@ -5,13 +5,13 @@
 The first version did too much and was hard to understand. This rebuild keeps one clear loop: photo, fill-in-the-blank quiz, mentor sees missed words.
 
 - **Fill in the blanks only.** No multiple-choice-first quizzes and no random wrong options. Choices only appear when the student is stuck, and they come from the same page.
-- **No AI.** OCR runs in the browser with Tesseract.js. Questions are made by plain rules in `src/quiz`, so they are predictable, free and work without a server. No AI provider is chosen or called.
+- **No AI.** OCR runs in the browser with Tesseract.js. Questions are made in `src/quiz` in the browser, so they are predictable, free and work without a server. No AI provider is chosen or called. (The plain rules were replaced by a word-ranking model in the final pass; see below.)
 - **English only.** Kannada and the i18n layer were removed for now.
 - **Two logins: student and mentor.** Parent/guardian accounts, admin, consent flows, evidence exports and verification pages were removed.
 - **Removed completely:** the ESP32 / Curiosity Kit hardware part, token and runtime stats, speech, QR codes and charts.
 - **Mentor screen does two things:** scores and missed words per student, and session logging with a PDF certificate of hours. The certificate is a record of logged time, not an official award. It makes no AICTE claim.
 - **New schema.** One migration (`20261203160000_simple_schema.sql`) replaces the prototype migrations. No hosted database ran the old schema.
-- **Demo is fully local.** `/demo` uses sample data in `localStorage`, so it works with no Supabase project.
+- **Demo is fully local.** `/demo` uses sample data in `localStorage`, so it works with no Supabase project. (Kept as "Way 1: Quick look"; own-name demo accounts were added in the final pass.)
 - **Style:** boxed white cards, 3px black borders, hard offset shadows, yellow, black and red-orange on off-white. Phones get one column with the quiz buttons in a bar at the bottom. Laptops get two columns (question and answer, or evidence and answer) and a table for mentors.
 - **Offline:** the app shell is a PWA. OCR files are cached the first time a photo is read.
 
@@ -29,14 +29,30 @@ The first version did too much and was hard to understand. This rebuild keeps on
 - **Demo:** `/demo/mentor/classes`, `/demo/student/classes`, `/demo/live/<room>`. Shared through `localStorage`; two tabs connect over `BroadcastChannel` with no STUN, so the demo makes no outside requests.
 - **Entry points are small additions only:** a "Classes & Live Classes" button in the demo bar and a box on the demo home, a "Classes" button for logged-in users, a "How it works" footer link, a class-code link on the student login, and a College field on mentor sign-up.
 
+## December 2026: final pass (word ranking, phone-photo OCR, demo accounts)
+
+- **Blanks come from a word-ranking model, not simple rules.** Every word gets a score: TF-IDF (rarity from a 25,000-word wordfreq list times use on the page) + TextRank (PageRank over a word graph, window 4) + part of speech (compromise) + bonuses for the defined word, the sentence subject, names and dated numbers. Stop words are removed before scoring, so *on, as, the, is* can never be blanks. A minimum score means a weak sentence gets no question rather than a bad one. "Photosynthesis is an important process in a plant's life cycle." now blanks *Photosynthesis* (before: no question). TextRank was chosen over YAKE because it needs no tuning per page length and works well on short pages.
+- **Why the word list is bundled, not fetched:** no outside requests, works offline. It is CC BY-SA 4.0 data (noted in the file header and README); it is loaded only when a quiz is made.
+- **A quiet "Why this word?" line** shows after each answer, from the ranker's reasons. It is not shown before answering, so it does not give the word away.
+- **OCR tuned on phone photos:** EXIF orientation, resize to ~2,400 px, grey, even out light, stretch contrast, deskew (±8°), Tesseract PSM 3 at 300 dpi. Grey beat a black-and-white threshold, and PSM 3 beat PSM 4 and 6 (PSM 6 fell to ~52% on the real photo), so neither is used. Measured on four camera-like synthetic photos and a CC BY-SA real photo from Wikimedia Commons.
+- **Stray-word filter.** On a real photo of an open book, Tesseract's layout step is sensitive to tiny pixel differences and sometimes mixes letters from the facing page into lines. Doubtful words (short and unknown, unsure numbers, symbols) are dropped when they come in groups or Tesseract was unsure. In Chrome this raised precision on the real photo from 76.7% to 88.9%.
+- **Camera first.** "Take a photo" opens the back camera (`capture="environment"`); "Choose a photo" and "Paste text" remain. Progress shows three named steps and an overall percentage.
+- **Demo accounts are stored in Netlify Database (Postgres), not Blobs.** The site is on Netlify and the deploy provisioned the database on the first try (production deploy through the Netlify MCP deploy tool, which has no preview option), so the Blobs fallback was not needed. Postgres gives relations (classes, members, sessions), cascading deletes for the 7-day expiry, and the same SQL can be tested in PGlite.
+- **One function, `/api/demo/*`,** with the logic in `server/demoApi.ts` so unit tests and the local dev server run the exact same code against PGlite. Logins are a username + 6-digit PIN (scrypt-hashed) or a device token (stored as a SHA-256 hash). Rate limits use a salted hash of the IP, kept for one day. The salt is a random secret in the database unless `DEMO_HASH_SALT` is set.
+- **Demo data is deleted after 7 days:** expired accounts are removed on each sign-up and by a scheduled function every night (20:30 UTC = 2:00 AM IST). Every page of a demo account says "Demo data, deleted after 7 days" and has "Delete my demo data now".
+- **Demo mentors are not "Verified".** They get a "Demo mentor" badge instead; a demo mentor sees only students who joined their classes or whom they added.
+- **Demo live classes use HTTP polling for signalling** (about once a second) through the same function, because Supabase Realtime is tied to real accounts. Verified minutes are computed by the server from student heartbeats, as in the real version. The server ends the room before the mentor's "end" message could be sent, so the client turns "the server says ended" into an end message.
+- **Two clear demo paths** on `/demo`: "Way 1: Quick look (sample data, this browser only)" and "Way 2: Your own demo account (saved online)". The real Supabase login code was not changed.
+
 ## Known limits
 
 - OCR works best on clear, straight, well-lit photos of printed English text. Students can fix the text before the quiz starts.
-- The rules pick good key words most of the time, but not always the best one. Students and mentors can edit the text.
+- The ranker picks the important word most of the time, but not always. Students can edit the text before the quiz.
 - A mentor cannot reset a student's PIN in the app yet.
 - Live video needs UDP between browsers. Strict networks need a TURN relay (self-hosted coturn), which is not set up. On the box used to build this, the browser policy blocks WebRTC UDP, so the automated test checks signalling, board, mute, end and attendance, and checks real video only with `LIVE_MEDIA=1`.
 - A class member with a modified browser could send fake "mute" or board messages (end is checked with the server). Realtime does not tell us who sent each message.
 - A student's username can be locked for 15 minutes by anyone who types 5 wrong PINs for it (there is no per-device limit yet).
 - Quiz scores are sent by the student's browser, so a determined student could send a fake score.
 - Unverified mentors can still make student accounts directly, as before.
-- The Privacy page promises deletion on request; there is no in-app delete button yet.
+- The Privacy page promises deletion on request; real accounts have no in-app delete button yet (demo accounts do).
+- Demo accounts: PINs cannot be reset; the demo database and functions run in a US region (us-east-2), so requests from India take a little longer.
