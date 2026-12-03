@@ -157,7 +157,7 @@ export function useMyDemoAttempts(): Attempt[] {
 }
 
 export function useDemoAccountStudentClasses(): StudentClassesData & { loading: boolean; error: string } {
-  const { data, error, refresh } = usePolled<{ studentName: string; classLevel: number; myClasses: StudentClass[]; openClasses: StudentClass[]; myRequests: MyHelpRequest[] }>('/student/classes', 4000)
+  const { data, error, refresh } = usePolled<{ studentName: string; classLevel: number; myClasses: StudentClass[]; openClasses: StudentClass[]; myRequests: MyHelpRequest[] }>('/student/classes', 10000)
   const act = (path: string) => async (body: unknown) => {
     await api('POST', path, body)
     await refresh()
@@ -181,7 +181,7 @@ export function useDemoAccountStudentClasses(): StudentClassesData & { loading: 
 /* ---------- Mentors ---------- */
 
 export function useDemoAccountMentorData(): MentorData & { loading: boolean; error: string } {
-  const { data, error, refresh } = usePolled<{ mentorName: string; students: StudentSummary[]; sessions: MentorSession[] }>('/mentor/overview', 8000)
+  const { data, error, refresh } = usePolled<{ mentorName: string; students: StudentSummary[]; sessions: MentorSession[] }>('/mentor/overview', 15000)
   return {
     loading: !data && !error,
     error,
@@ -204,7 +204,7 @@ export function useDemoAccountMentorData(): MentorData & { loading: boolean; err
 }
 
 export function useDemoAccountMentorClasses(): MentorClassesData & { loading: boolean; error: string } {
-  const { data, error, refresh } = usePolled<{ mentorName: string; college: string; verified: boolean; badge?: string; classes: MentorClass[]; requests: HelpRequest[] }>('/mentor/classes', 4000)
+  const { data, error, refresh } = usePolled<{ mentorName: string; college: string; verified: boolean; badge?: string; classes: MentorClass[]; requests: HelpRequest[] }>('/mentor/classes', 10000)
   return {
     loading: !data && !error,
     error,
@@ -256,7 +256,10 @@ export const demoRoomEnded = async (roomId: string) => (await api<{ ended: boole
 
 /**
  * Live-class messages through the demo server: each browser posts its set-up messages and
- * checks for new ones about once a second. Video and voice still go straight between the browsers.
+ * checks for new ones every second while people are connecting, and every
+ * 3 seconds when the room is calm (8 when the tab is in the background). That is about 25 requests
+ * a minute for someone sitting in a calm class, which keeps the demo inside Netlify's free monthly credits.
+ * Video and voice still go straight between the browsers.
  * The server ends the class before the mentor's "end" message could be posted, so when the server
  * says the class has ended, the bus passes on an "end" from the mentor itself.
  */
@@ -266,6 +269,13 @@ export function httpBus(roomId: string, mentorId: string): BusFactory {
     let closed = false
     let outbox: Signal[] = []
     let flushing: Promise<void> | null = null
+    // Speed up for 10 seconds after a message that starts or continues a connection (hello, offer, answer, ice).
+    // Routine mic/camera reminders, board text and mute do not count: those can wait for the next 3-second check.
+    const SETUP = new Set(['hello', 'welcome', 'offer', 'answer', 'ice'])
+    let busyUntil = Date.now() + 20_000
+    const busy = () => {
+      busyUntil = Date.now() + 10_000
+    }
     const flush = async () => {
       while (outbox.length && !closed) {
         const batch = outbox.slice(0, 20)
@@ -279,6 +289,7 @@ export function httpBus(roomId: string, mentorId: string): BusFactory {
         try {
           const result = await api<{ signals: Signal[]; last: number; ended: boolean }>('GET', `/live/${roomId}/signals?after=${after}`)
           after = result.last
+          if (result.signals.some((signal) => SETUP.has(signal.type))) busy()
           for (const signal of result.signals) onSignal(signal)
           if (result.ended) {
             closed = true
@@ -287,12 +298,14 @@ export function httpBus(roomId: string, mentorId: string): BusFactory {
         } catch {
           // Try again on the next round.
         }
-        await new Promise((resolve) => setTimeout(resolve, document.visibilityState === 'visible' ? 900 : 2500))
+        const wait = document.visibilityState !== 'visible' ? 8000 : Date.now() < busyUntil ? 1000 : 3000
+        await new Promise((resolve) => setTimeout(resolve, wait))
       }
     }
     void poll()
     return {
       send: (signal) => {
+        if (SETUP.has(signal.type)) busy()
         outbox.push(signal)
         flushing ??= flush()
       },

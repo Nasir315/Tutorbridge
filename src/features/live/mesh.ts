@@ -62,7 +62,7 @@ export class LiveMesh {
     }
     this.send({ type: 'hello', from: this.selfId, name: this.name, role: this.role })
     // Repeat mic and camera state now and then, so a missed message never leaves a wrong "Mic off".
-    this.stateTimer = window.setInterval(() => this.sendState(), 4000)
+    this.stateTimer = window.setInterval(() => this.sendState(), 20_000)
   }
 
   send(signal: Signal) {

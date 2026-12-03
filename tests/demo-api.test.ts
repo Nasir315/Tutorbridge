@@ -1,16 +1,12 @@
-import { PGlite } from '@electric-sql/pglite'
-import { readdirSync, readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createApi, LIMITS, type Query } from '../server/demoApi'
+import { MemoryBlobs } from '../server/blobStore'
+import { createApi, LIMITS } from '../server/demoApi'
 
-const DIR = new URL('../netlify/database/migrations/', import.meta.url)
-
-let db: PGlite
+// The demo API runs on any BlobStore. Netlify Blobs in production, this in-memory one here.
+let store: MemoryBlobs
 let clock: Date
-const api = (ip = '10.0.0.1') => {
-  const query: Query = async (text, params = []) => (await db.query(text, params)).rows as never
-  return createApi({ query, ip, salt: 'test', now: () => clock })
-}
+const api = (ip = '10.0.0.1') => createApi({ store, ip, salt: 'test', now: () => clock })
+const stored = async () => JSON.parse((await store.get('state'))!.data) as { people: { pinHash: string }[]; classes: unknown[]; tokens: unknown[]; rate: Record<string, unknown> }
 
 async function call(method: string, path: string, options: { token?: string; body?: unknown; ip?: string } = {}) {
   const response = await api(options.ip).handle(new Request(`https://demo.test/api/demo${path}`, {
@@ -30,8 +26,7 @@ async function account(role: 'student' | 'mentor', firstName: string, extra: Rec
 
 beforeEach(async () => {
   clock = new Date('2026-12-03T10:00:00Z')
-  db = new PGlite()
-  for (const name of readdirSync(DIR).filter((file) => file.endsWith('.sql')).sort()) await db.exec(readFileSync(new URL(name, DIR), 'utf8'))
+  store = new MemoryBlobs()
 })
 
 describe('demo accounts', () => {
@@ -45,8 +40,9 @@ describe('demo accounts', () => {
     expect(again.status).toBe(200)
     expect(again.data.token).not.toBe(asha.token)
     // Only the hash of the PIN is stored.
-    const rows = (await db.query<{ pin_hash: string }>('select pin_hash from demo_people')).rows
-    expect(rows[0].pin_hash).not.toContain(asha.pin)
+    const { people } = await stored()
+    expect(people[0].pinHash).not.toContain(asha.pin)
+    expect(JSON.stringify(await stored())).not.toContain(asha.token)
   })
 
   it('accepts only a short first name and a class from 6 to 10', async () => {
@@ -88,8 +84,10 @@ describe('demo accounts', () => {
     clock = new Date(clock.getTime() + 7 * 86400000 + 1000)
     expect((await call('GET', '/me', { token: meera.token })).status).toBe(401)
     await account('student', 'Next')
-    const left = (await db.query<{ n: number }>('select (select count(*) from demo_people)::int + (select count(*) from demo_classes)::int as n')).rows[0].n
-    expect(left).toBe(1)
+    const left = await stored()
+    expect(left.people).toHaveLength(1)
+    expect(left.classes).toHaveLength(0)
+    expect(left.tokens).toHaveLength(1)
   })
 })
 
@@ -186,5 +184,96 @@ describe('live classes', () => {
     const sessions = (await call('GET', '/mentor/overview', { token: meera.token })).data.sessions
     expect(sessions[0]).toMatchObject({ source: 'live', attendees: ['Asha'] })
     expect((await call('GET', `/live/${roomId}/signals?after=0`, { token: asha.token })).data.ended).toBe(true)
+  })
+})
+
+describe('stays inside the free tier', () => {
+  it('keeps every account when many people sign up at the same moment (compare-and-set retries)', async () => {
+    const results = await Promise.all(Array.from({ length: 12 }, (_, i) => call('POST', '/accounts', { body: { role: 'student', firstName: `Kid${'abcdefghijkl'[i]}`, classLevel: 7 }, ip: `10.4.4.${i}` })))
+    expect(results.map((r) => r.status)).toEqual(Array(12).fill(201))
+    expect((await stored()).people).toHaveLength(12)
+    for (const r of results) expect((await call('GET', '/me', { token: r.data.token })).status).toBe(200)
+  })
+
+  it('stops making accounts at the total cap and the daily cap', async () => {
+    const small = (limits: Partial<typeof LIMITS>) => createApi({ store, ip: '10.5.5.5', salt: 'test', now: () => clock, limits })
+    const make = (a: ReturnType<typeof small>) => a.handle(new Request('https://demo.test/api/demo/accounts', { method: 'POST', body: JSON.stringify({ role: 'mentor', firstName: 'Meera' }) }))
+    const full = small({ maxPeople: 3, accountsPerIpPerHour: 100 })
+    for (let i = 0; i < 3; i += 1) expect((await make(full)).status).toBe(201)
+    expect((await make(full)).status).toBe(503)
+    // Expired accounts free their place again.
+    clock = new Date(clock.getTime() + 8 * 86400000)
+    expect((await make(full)).status).toBe(201)
+    const daily = small({ accountsPerDay: 1, accountsPerIpPerHour: 100 })
+    expect((await make(daily)).status).toBe(429)
+  })
+
+  it('refuses big request bodies and caps what one account can save', async () => {
+    const asha = await account('student', 'Asha')
+    const big = await call('POST', '/student/attempts', { token: asha.token, body: { title: 'x'.repeat(20_000), score: 1, total: 2 } })
+    expect(big.status).toBe(413)
+    for (let i = 0; i < LIMITS.attemptsPerStudent; i += 1) expect((await call('POST', '/student/attempts', { token: asha.token, body: { title: 'Quiz', score: 1, total: 2 } })).status).toBe(201)
+    expect((await call('POST', '/student/attempts', { token: asha.token, body: { title: 'Quiz', score: 1, total: 2 } })).status).toBe(429)
+  })
+
+  it('keeps only a few device tokens per person and forgets made-up usernames', async () => {
+    const asha = await account('student', 'Asha')
+    for (let i = 0; i < 10; i += 1) await call('POST', '/login', { body: { username: asha.person.username, pin: asha.pin }, ip: `10.3.3.${i}` })
+    expect((await stored()).tokens).toHaveLength(LIMITS.tokensPerPerson)
+    for (let i = 0; i < 5; i += 1) await call('POST', '/login', { body: { username: `nobody${i}`, pin: '000000' }, ip: '10.3.3.99' })
+    expect(Object.keys((await stored()).rate).filter((bucket) => bucket.startsWith('pin-user:nobody'))).toEqual([])
+  })
+
+  it('needs no scheduled cleanup: expired demo data goes away on the next use, live-class values too', async () => {
+    const meera = await account('mentor', 'Meera')
+    await call('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Science', classLevel: 7, weeklySlot: 'Sat', maxStudents: 5 } })
+    const classId = (await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0].id
+    const { roomId } = (await call('POST', '/mentor/live/start', { token: meera.token, body: { classId } })).data
+    expect(store.keys()).toContain(`room/${roomId}`)
+    clock = new Date(clock.getTime() + 8 * 86400000)
+    await account('student', 'Next')
+    expect(store.keys().sort()).toEqual(['state'])
+  })
+
+  it('a live class reads and writes only that class\'s small value, and keeps every message when people write together', async () => {
+    const meera = await account('mentor', 'Meera')
+    await call('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Science', classLevel: 7, weeklySlot: 'Sat', maxStudents: 5 } })
+    const { id: classId, code } = (await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0]
+    const kids = await Promise.all(['Asha', 'Ravi', 'Kavya'].map((name) => account('student', name, { classCode: code })))
+    const { roomId } = (await call('POST', '/mentor/live/start', { token: meera.token, body: { classId } })).data
+    // A second "start" returns the same running class.
+    expect((await call('POST', '/mentor/live/start', { token: meera.token, body: { classId } })).data.roomId).toBe(roomId)
+    for (const kid of kids) expect((await call('GET', `/live/${roomId}`, { token: kid.token })).status).toBe(200)
+
+    const writes = await Promise.all(kids.flatMap((kid) => Array.from({ length: 5 }, (_, n) => call('POST', `/live/${roomId}/signals`, { token: kid.token, body: { signals: [{ type: 'state', from: kid.person.id, n }] } }))))
+    expect(writes.every((w) => w.status === 200)).toBe(true)
+    const got = await call('GET', `/live/${roomId}/signals?after=0`, { token: meera.token })
+    expect(got.data.signals).toHaveLength(15)
+
+    // Polling is one read of the class's value (the login is remembered between calls when a cache is passed).
+    const cache = new Map()
+    const polled = () => createApi({ store, ip: '10.0.0.1', salt: 'test', now: () => clock, tokenCache: cache })
+    const poll = () => polled().handle(new Request(`https://demo.test/api/demo/live/${roomId}/signals?after=0`, { headers: { authorization: `Bearer ${meera.token}` } }))
+    await poll()
+    const before = { ...store.calls }
+    expect((await poll()).status).toBe(200)
+    expect(store.calls.get - before.get).toBe(1)
+    expect(store.calls.set - before.set).toBe(0)
+  })
+
+  it('ends a class once, saves the hours once, and clears the live link', async () => {
+    const meera = await account('mentor', 'Meera')
+    await call('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Maths', classLevel: 6, weeklySlot: 'Sun', maxStudents: 5 } })
+    const { id: classId, code } = (await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0]
+    const asha = await account('student', 'Asha', { classCode: code, classLevel: 6 })
+    const { roomId } = (await call('POST', '/mentor/live/start', { token: meera.token, body: { classId } })).data
+    await call('GET', `/live/${roomId}`, { token: asha.token })
+    await call('POST', `/live/${roomId}/heartbeat`, { token: asha.token })
+    const both = await Promise.all([call('POST', `/live/${roomId}/end`, { token: meera.token }), call('POST', `/live/${roomId}/end`, { token: meera.token })])
+    expect(both.filter((r) => r.data.saved).length).toBe(1)
+    const sessions = (await call('GET', '/mentor/overview', { token: meera.token })).data.sessions
+    expect(sessions.filter((s: { source: string }) => s.source === 'live')).toHaveLength(1)
+    expect((await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0].liveRoomId).toBeNull()
+    expect((await call('GET', '/student/classes', { token: asha.token })).data.myClasses[0].liveRoomId).toBeNull()
   })
 })

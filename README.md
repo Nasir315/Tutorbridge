@@ -85,7 +85,7 @@ The demo page (`/demo`) shows two clearly labelled ways to try TutorBridge:
 | | Way 1: Quick look | Way 2: Your own demo account |
 |---|---|---|
 | Who you are | Sample people: Ravi (student, Class 7) and Meera (mentor) | A student or mentor **with your own first name** |
-| Where data lives | Only in this browser (`localStorage`). Nothing is sent to a server | Online, in the demo database (Netlify Database, Postgres) |
+| Where data lives | Only in this browser (`localStorage`). Nothing is sent to a server | Online, in the demo store (Netlify Blobs: a free key-value store, no database) |
 | Across devices | No | Yes. Log in on another phone or laptop with your username + 6-digit PIN |
 | Live classes | Two tabs of one browser (`BroadcastChannel`) | Two different devices |
 | How long | Until you reset it | **Demo data, deleted after 7 days** (or right away with "Delete my demo data now") |
@@ -94,9 +94,9 @@ The demo page (`/demo`) shows two clearly labelled ways to try TutorBridge:
 - A student gives only a **first name and a class** (and optionally a class code). A mentor gives only a first name.
 - After sign-up the app shows a **username** (for example `asha338`) and a **6-digit PIN** once. This device stays logged in with a device token.
 - Names are checked (a first name or nickname, 2 to 20 letters) and every field has a length limit.
-- Light rate limits: up to 30 new accounts per network per hour, and slow-down after wrong PINs (per username and per network).
+- Light limits so nobody can use up the free allowance: up to 30 new accounts per network per hour, 150 a day and 300 at one time, 40 saved quizzes per student, small request sizes, Netlify's own per-visitor rate limit, and slow-down after wrong PINs (per username and per network).
 - A demo mentor sees only students who joined one of their classes, or students they added. Demo mentors show a **Demo mentor** badge, not "Verified".
-- Everything an account made is deleted 7 days after it was created (a scheduled function runs every night at 2:00 AM IST).
+- Everything an account made is deleted 7 days after it was created (old demo data is dropped the next time anyone uses the demo, so no scheduled job or cron is needed).
 
 The real Supabase logins (`/login`) are separate and unchanged.
 
@@ -169,9 +169,42 @@ In Chrome (Playwright), the whole real paperback photo reads 95.0% of words, and
 | Word frequency list | Generated from wordfreq 3 data (`src/quiz/data/wordFrequency.ts`) | Data CC BY-SA 4.0 (code Apache-2.0) |
 | PDF certificate | jsPDF | MIT |
 | Real logins and data | Supabase (Postgres, Auth, Realtime, Edge Functions); free tier | Apache-2.0 (open source) |
-| Demo accounts | Netlify Functions + Netlify Database (Postgres) | Netlify free plan |
+| Demo accounts | Netlify Functions + Netlify Blobs (key-value store) | Netlify Free plan |
 | Live classes | Browser WebRTC (mesh), public STUN; optional self-hosted coturn | Open standards / BSD |
 | Tests | Vitest, Playwright, PGlite | MIT / Apache-2.0 |
+
+## Runs within free tiers
+
+Everything runs on free plans, and **nothing here can send a bill**. The Netlify team is on the credit-based **Free** plan: 300 credits a month, a hard limit, no way to buy more, no auto-recharge. If the credits ran out, the site would pause until the next month; it would not charge anyone ([how credits work](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/), [resume paused projects](https://docs.netlify.com/manage/accounts-and-billing/billing/resume-paused-projects/)).
+
+| What | Cost on the Free plan | Used here |
+|---|---|---|
+| Production deploy | 15 credits each (deploy previews and branch deploys: 0) | Deploy on purpose: about 20 a month is the whole allowance |
+| Web requests | 2 credits per 10,000 | Pages, files and every `/api/demo` call |
+| Bandwidth | 20 credits per GB | The app is about 0.3 MB; the OCR files (about 4.5 MB) are downloaded once per device and cached for a week |
+| Functions compute | 10 credits per GB-hour | One short function, `/api/demo/*`; no scheduled or background functions |
+| Netlify Blobs | No separate meter (its calls run inside the function) | The demo's data: about 1 MB at most, because of the caps |
+| Netlify Database | 10 credits per compute-hour plus bandwidth | **Not used** |
+| Forms, Identity, AI Gateway, Edge Functions | - | Not used |
+
+**What keeps it small**
+- No database and no timers. One `state` value holds all demo accounts and each live class has its own small value. Writes use compare-and-set, so two people writing at once never lose data.
+- Live classes check for new set-up messages every 3 seconds when the room is calm (every second for 10 seconds while people are connecting, 8 seconds in a background tab). A calm class costs each person about 25 requests a minute, down from about 80.
+- Limits: 300 live demo accounts, 150 new accounts a day, 30 an hour per network, 40 quizzes per student, 10 classes per mentor, 60 sessions per mentor, 16 KB request bodies (64 KB for live-class messages), and 600 requests a minute per visitor (Netlify's own rate limit, free on every plan).
+- Demo data older than 7 days is dropped the next time anyone uses the demo.
+
+**Estimate for a pitch week** (50 demo users, 10 live classes of 30 minutes with 3 people each):
+
+| Part | Amount | Credits |
+|---|---|---|
+| Live-class requests | about 22,500 | 4.5 |
+| Dashboards and sign-ups | about 7,000 | 1.4 |
+| Page and file requests | about 2,000 | 0.4 |
+| Function compute (about 30,000 runs, about 0.1 s each, 1 GB) | about 0.8 GB-hour | 8 |
+| Bandwidth (50 visitors, with the OCR files) | about 0.3 GB | 6 |
+| **Total** | | **about 20 of 300** |
+
+The deploys come on top: 15 credits each. Check **Usage & billing** in Netlify before a pitch. If the site ever shows "Site not available", the monthly credits are used up and it comes back by itself at the start of the next month.
 
 ## Run it locally
 
@@ -181,15 +214,15 @@ npm run dev          # http://localhost:5173
 ```
 
 - Without any `.env`, the quick-look demo works fully and the real Log in page says logins are off.
-- **Demo accounts work locally too:** `npm run dev` and `npm run preview` serve `/api/demo/*` from an in-memory Postgres (PGlite) with the same code as the Netlify function (`server/localDemoApi.ts`). Data is lost when the server stops.
-- `netlify dev` also works if you use the Netlify CLI and want the real local Netlify Database.
+- **Demo accounts work locally too:** `npm run dev` and `npm run preview` serve `/api/demo/*` from an in-memory store with the same code as the Netlify function (`server/localDemoApi.ts`). Data is lost when the server stops.
+- `netlify dev` also works if you use the Netlify CLI; it uses a local sandboxed Blobs store.
 
 ## Tests
 
 ```bash
 npm run typecheck
 npm run lint
-npm test             # unit tests: ranking, quiz, OCR on photos, Supabase RLS rules in PGlite, demo API in PGlite
+npm test             # unit tests: ranking, quiz, OCR on photos, Supabase RLS rules in PGlite, demo API on an in-memory store (including the free-tier limits)
 npm run build
 npm run e2e          # Playwright on phone (390×844) and laptop (1440×900) sizes, with the local preview
 BASE_URL=https://tutorbridge-demo.netlify.app npm run e2e   # the same tests against the live site
@@ -204,12 +237,12 @@ npm run ocr:bench    # OCR accuracy table
 ## Deploy on Netlify
 
 1. Create a Netlify site from this repo. `netlify.toml` sets `npm run build` and publishes `dist`.
-2. Netlify Database is set up automatically because `@netlify/database` is a dependency. Migrations in `netlify/database/migrations` are applied on each deploy (production before publish; each deploy preview gets its own database branch). Netlify Database needs a credit-based plan.
-3. Functions: `netlify/functions/demo.mts` serves `/api/demo/*`; `netlify/functions/demo-cleanup.mts` runs daily at 20:30 UTC (2:00 AM IST) and deletes demo data older than 7 days.
+2. Nothing else to set up and nothing to provision: the demo's data goes in Netlify Blobs, which is built in and needs no package, migration or database. (An earlier version used Netlify Database, which costs credits. It was removed. See [Runs within free tiers](#runs-within-free-tiers).)
+3. Functions: `netlify/functions/demo.mts` serves `/api/demo/*`. There is no scheduled function: demo data older than 7 days is dropped on the next use.
 4. For real logins, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the site's environment variables (see below).
 5. Keep the production site public: no password protection is needed for the demo.
 
-Never put the Supabase service role key, the database URL or any deploy token in the repo or in a `VITE_` variable.
+Each production deploy costs 15 of the Free plan's 300 monthly credits, so deploy on purpose (see below). Never put the Supabase service role key, the database URL or any deploy token in the repo or in a `VITE_` variable.
 
 ## Supabase setup (real logins)
 
@@ -231,8 +264,7 @@ All names are listed in [`.env.example`](.env.example). Copy it to `.env.local` 
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Browser (public by design; RLS is the boundary) | Only for real logins |
 | `VITE_STUN_URLS` | Browser | Optional; default `stun:stun.l.google.com:19302` |
 | `VITE_TURN_URLS`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL` | Browser | Optional; a self-hosted coturn relay for strict networks |
-| `DEMO_HASH_SALT` | Netlify Functions only | Optional; otherwise a random secret is made and kept in the demo database |
-| `NETLIFY_DB_URL` | Set by Netlify automatically | Do not set by hand |
+| `DEMO_HASH_SALT` | Netlify Functions only | Optional; otherwise a random secret is made and kept in Netlify Blobs |
 
 ## 2-minute demo script
 
@@ -255,7 +287,7 @@ No second device? Use **Way 1: Quick look** with the sample people, and open the
 - The ranker picks the important word most of the time, but not always. It is tuned for English textbooks, Classes 6 to 10.
 - The word-ranking code and word list are about 0.55 MB, loaded only when a quiz is made. The OCR engine and English model are about 6.7 MB, downloaded the first time a photo is read and then cached.
 - Live video needs UDP between browsers. Strict school or mobile networks need a TURN relay (self-hosted coturn), which is not set up. Video works best with up to about 6 people.
-- Demo accounts: the PIN is shown once and cannot be reset; the demo database runs in a US region, so each request takes a little longer from India; demo live classes check for new set-up messages about once a second.
+- Demo accounts: the PIN is shown once and cannot be reset; the demo store and functions run in a US region, so each request takes a little longer from India; demo live classes check for new set-up messages every 3 seconds when calm (every second while connecting).
 - Quiz scores are sent by the student's browser, so a determined student could send a fake score.
 - In real (Supabase) live classes, a modified browser could send fake mute or board messages (ending a class is checked with the server).
 - A mentor cannot reset a real student's PIN in the app yet. The Privacy page promises deletion on request; real accounts have no in-app delete button yet (demo accounts do).

@@ -186,6 +186,17 @@ test('demo accounts: own names, photo quiz, scores across devices, classes and a
     await shot(mentor, '14-mentor-live', info)
     await shot(student, '15-student-live', info)
 
+    // Free-tier check: once everyone is connected and the room is calm, each person should make
+    // about 25 requests a minute (3-second checks, reminders, a heartbeat), not 80 or more.
+    await mentor.waitForTimeout(25_000)
+    const counts = { mentor: 0, student: 0 }
+    mentor.on('request', (request) => { if (request.url().includes('/api/demo/')) counts.mentor += 1 })
+    student.on('request', (request) => { if (request.url().includes('/api/demo/')) counts.student += 1 })
+    await mentor.waitForTimeout(45_000)
+    console.log(`calm live class, requests per minute: mentor ${Math.round(counts.mentor * 60 / 45)}, student ${Math.round(counts.student * 60 / 45)}`)
+    expect(counts.mentor * 60 / 45).toBeLessThan(40)
+    expect(counts.student * 60 / 45).toBeLessThan(40)
+
     await mentor.getByRole('button', { name: 'End class' }).click()
     await expect(mentor.getByRole('heading', { name: 'You ended the class' })).toBeVisible()
     await expect(mentor.getByText('Verified live class')).toBeVisible()

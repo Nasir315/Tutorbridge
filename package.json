@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@fontsource/plus-jakarta-sans": "^5.3.0",
-    "@netlify/database": "^2.0.4",
+    "@netlify/blobs": "^11.1.12",
     "@supabase/supabase-js": "^2.120.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "compromise": "^14.21.0",
