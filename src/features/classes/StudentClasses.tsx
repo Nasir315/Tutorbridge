@@ -114,7 +114,7 @@ function FindMentor({ data }: { data: StudentClassesData }) {
             <p className="text-lg font-extrabold">{classTitle(item)}</p>
             <MentorLine item={item} />
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {item.verified && <span className="chip">✓ Verified</span>}
+              {item.badge ? <span className="chip">{item.badge}</span> : item.verified && <span className="chip">✓ Verified</span>}
               <span className="chip bg-white">{item.seatsLeft > 0 ? `${item.seatsLeft} seats left` : 'Full'}</span>
             </div>
             <button type="button" className="btn btn-small mt-3 w-full" disabled={item.seatsLeft <= 0} onClick={() => ask(item.id)}>Ask to join</button>

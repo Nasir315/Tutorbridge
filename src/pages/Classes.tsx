@@ -114,7 +114,7 @@ export function DemoLive() {
   )
 }
 
-function Gate({ title, text, back }: { title: string; text: string; back: string }) {
+export function Gate({ title, text, back }: { title: string; text: string; back: string }) {
   return (
     <section className="box max-w-xl p-5 lg:p-7">
       <h1 className="text-3xl font-extrabold">{title}</h1>

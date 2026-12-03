@@ -7,6 +7,7 @@ import { HowItWorks } from './pages/HowItWorks'
 import { JoinWithCodePage } from './pages/JoinWithCode'
 import { Landing } from './pages/Landing'
 import { Login } from './pages/Login'
+import { TryLive, TryLogin, TryMentor, TryMentorClasses, TryNew, TryStudent, TryStudentClasses } from './pages/TryDemo'
 
 export function App() {
   const { pathname } = useLocation()
@@ -27,6 +28,14 @@ export function App() {
       <Route path="/demo/mentor/classes" element={<DemoMentorClasses />} />
       <Route path="/demo/student/classes" element={<DemoStudentClasses />} />
       <Route path="/demo/live/:roomId" element={<DemoLive />} />
+      <Route path="/try/student/new" element={<TryNew role="student" />} />
+      <Route path="/try/mentor/new" element={<TryNew role="mentor" />} />
+      <Route path="/try/login" element={<TryLogin />} />
+      <Route path="/try/student" element={<TryStudent />} />
+      <Route path="/try/student/classes" element={<TryStudentClasses />} />
+      <Route path="/try/mentor" element={<TryMentor />} />
+      <Route path="/try/mentor/classes" element={<TryMentorClasses />} />
+      <Route path="/try/live/:roomId" element={<TryLive />} />
       <Route path="/classes" element={<ClassesHome />} />
       <Route path="/live/:roomId" element={<LivePage />} />
       <Route path="/join" element={<JoinWithCodePage />} />

@@ -33,6 +33,8 @@ export interface StudentClass {
   college: string
   verified: boolean
   seatsLeft: number
+  /** Shown instead of "Verified" when set, for example "Demo mentor" in demo accounts. */
+  badge?: string
   myStatus: MemberStatus | null
   liveRoomId: string | null
 }
@@ -63,6 +65,8 @@ export interface MentorClassesData {
   mentorName: string
   college: string
   verified: boolean
+  /** Shown instead of the verified chip when set, for example "Demo mentor" in demo accounts. */
+  badge?: string
   classes: MentorClass[]
   requests: HelpRequest[]
   createClass: (input: NewClass) => Promise<void>

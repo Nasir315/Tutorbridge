@@ -16,7 +16,7 @@ export function MentorClasses({ data, liveLink }: { data: MentorClassesData; liv
           <h1 className="text-3xl font-extrabold lg:text-4xl">Your classes</h1>
           <p className="mt-2 flex flex-wrap items-center gap-2 font-semibold">
             {data.mentorName}{data.college ? ` · ${data.college}` : ''}
-            {data.verified ? <span className="chip">✓ Verified college email</span> : <span className="chip bg-white">Not verified yet</span>}
+            {data.badge ? <span className="chip">{data.badge}</span> : data.verified ? <span className="chip">✓ Verified college email</span> : <span className="chip bg-white">Not verified yet</span>}
           </p>
         </div>
         <div className="grid w-full grid-cols-2 gap-3 sm:w-auto" role="tablist" aria-label="Classes sections">
