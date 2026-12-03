@@ -3,12 +3,12 @@ import type { HelpRequest, MemberStatus, MentorClass, MentorClassesData, MyHelpR
 import { DEMO_STUDENT_ID } from './demoStore'
 
 /**
- * Demo Classes, shared by the demo mentor (Meera) and the demo student (Ravi) through localStorage.
+ * Demo Classes, shared by the demo mentor (Aien) and the demo student (Nasir) through localStorage.
  * Open the mentor and the student in two tabs and they see the same Classes, requests and live class.
  */
-const KEY = 'tutorbridge-demo-classes-v1'
-export const DEMO_MENTOR_ID = 'demo-meera'
-const RAVI: Person = { id: DEMO_STUDENT_ID, name: 'Ravi', classLevel: 7 }
+const KEY = 'tutorbridge-demo-classes-v2'
+export const DEMO_MENTOR_ID = 'demo-aien'
+const NASIR: Person = { id: DEMO_STUDENT_ID, name: 'Nasir', classLevel: 7 }
 
 interface DemoMember extends Person { status: MemberStatus; requestId?: string }
 interface DemoClass {
@@ -31,19 +31,19 @@ interface DemoClassesState { classes: DemoClass[]; requests: DemoRequest[]; room
 const ago = (hours: number) => new Date(Date.now() - hours * 3600000).toISOString()
 
 function seed(): DemoClassesState {
-  const meera = { mentorId: DEMO_MENTOR_ID, mentorName: 'Meera', college: 'RV College of Engineering', verified: true }
+  const aien = { mentorId: DEMO_MENTOR_ID, mentorName: 'Aien', college: 'RV College of Engineering', verified: true }
   return {
     classes: [
       {
-        id: 'class-sci7', ...meera, subject: 'Science', classLevel: 7, weeklySlot: 'Saturdays, 10:00 AM', maxStudents: 8, code: 'K7M3QX',
+        id: 'class-sci7', ...aien, subject: 'Science', classLevel: 7, weeklySlot: 'Saturdays, 10:00 AM', maxStudents: 8, code: 'K7M3QX',
         members: [
-          { ...RAVI, status: 'approved' },
+          { ...NASIR, status: 'approved' },
           { id: 'demo-imran', name: 'Imran', classLevel: 7, status: 'approved' },
           { id: 'demo-kavya', name: 'Kavya', classLevel: 7, status: 'pending' },
         ],
       },
       {
-        id: 'class-eng8', ...meera, subject: 'English', classLevel: 8, weeklySlot: 'Sundays, 4:00 PM', maxStudents: 6, code: 'R4TB8N',
+        id: 'class-eng8', ...aien, subject: 'English', classLevel: 8, weeklySlot: 'Sundays, 4:00 PM', maxStudents: 6, code: 'R4TB8N',
         members: [{ id: 'demo-asha', name: 'Asha', classLevel: 8, status: 'approved' }],
       },
       {
@@ -58,11 +58,11 @@ function seed(): DemoClassesState {
       {
         id: 'class-soc7', mentorId: 'demo-sameer', mentorName: 'Sameer', college: 'NIE Mysuru', verified: true,
         subject: 'Social Science', classLevel: 7, weeklySlot: 'Tuesdays, 5:30 PM', maxStudents: 8, code: 'S7QW4T',
-        members: [{ ...RAVI, status: 'invited', requestId: 'req-ravi-soc' }],
+        members: [{ ...NASIR, status: 'invited', requestId: 'req-nasir-soc' }],
       },
     ],
     requests: [
-      { id: 'req-ravi-soc', studentId: DEMO_STUDENT_ID, subject: 'Social Science', classLevel: 7, createdAt: ago(30), status: 'open' },
+      { id: 'req-nasir-soc', studentId: DEMO_STUDENT_ID, subject: 'Social Science', classLevel: 7, createdAt: ago(30), status: 'open' },
       { id: 'req-a', studentId: 'demo-y1', subject: 'Science', classLevel: 7, createdAt: ago(5), status: 'open' },
       { id: 'req-b', studentId: 'demo-y2', subject: 'English', classLevel: 8, createdAt: ago(26), status: 'open' },
       { id: 'req-c', studentId: 'demo-y3', subject: 'Maths', classLevel: 6, createdAt: ago(50), status: 'open' },
@@ -145,7 +145,7 @@ export function useDemoMentorClasses(): MentorClassesData & { reset: () => void 
     invited: state.classes.some((item) => mine.has(item.id) && item.members.some((member) => member.requestId === request.id)),
   }))
   return {
-    mentorName: 'Meera',
+    mentorName: 'Aien',
     college: 'RV College of Engineering',
     verified: true,
     classes,
@@ -154,7 +154,7 @@ export function useDemoMentorClasses(): MentorClassesData & { reset: () => void 
       update((current) => ({
         ...current,
         classes: [...current.classes, {
-          id: newId('class'), mentorId: DEMO_MENTOR_ID, mentorName: 'Meera', college: 'RV College of Engineering', verified: true,
+          id: newId('class'), mentorId: DEMO_MENTOR_ID, mentorName: 'Aien', college: 'RV College of Engineering', verified: true,
           ...input, code: newCode(), members: [],
         }],
       }))
@@ -177,7 +177,7 @@ export function useDemoMentorClasses(): MentorClassesData & { reset: () => void 
         if (!request || !target) throw new Error('This request is closed.')
         if (request.subject !== target.subject || request.classLevel !== target.classLevel) throw new Error('Invite students to a class with the same subject and class.')
         if (target.members.some((member) => member.id === request.studentId)) return current
-        const person = request.studentId === DEMO_STUDENT_ID ? RAVI : { id: request.studentId, name: 'Student', classLevel: request.classLevel }
+        const person = request.studentId === DEMO_STUDENT_ID ? NASIR : { id: request.studentId, name: 'Student', classLevel: request.classLevel }
         return {
           ...current,
           classes: current.classes.map((item) => item.id !== classId ? item : { ...item, members: [...item.members, { ...person, status: 'invited', requestId }] }),
@@ -221,13 +221,13 @@ export function useDemoStudentClasses(): StudentClassesData {
     classes: current.classes.map((item) => {
       if (item.id !== classId) return item
       const others = item.members.filter((member) => member.id !== DEMO_STUDENT_ID)
-      return { ...item, members: [...others, { ...RAVI, status }] }
+      return { ...item, members: [...others, { ...NASIR, status }] }
     }),
   }))
   const myRequests: MyHelpRequest[] = state.requests.filter((request) => request.studentId === DEMO_STUDENT_ID && request.status === 'open')
     .map((request) => ({ id: request.id, subject: request.subject, status: request.status }))
   return {
-    studentName: 'Ravi',
+    studentName: 'Nasir',
     classLevel: 7,
     myClasses: all.filter((item) => item.myStatus),
     openClasses: all.filter((item) => !item.myStatus && item.verified),

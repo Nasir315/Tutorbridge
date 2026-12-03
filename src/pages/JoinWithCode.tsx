@@ -50,7 +50,7 @@ export function JoinWithCodePage() {
         <label className="label" htmlFor="jc-name">First name</label>
         <input id="jc-name" className="field" value={displayName} maxLength={40} autoComplete="off" onChange={(event) => setDisplayName(event.target.value)} />
         <label className="label" htmlFor="jc-user">Choose a username</label>
-        <input id="jc-user" className="field" value={username} maxLength={16} autoCapitalize="off" autoComplete="username" placeholder="e.g. ravi7" onChange={(event) => setUsername(event.target.value)} />
+        <input id="jc-user" className="field" value={username} maxLength={16} autoCapitalize="off" autoComplete="username" placeholder="e.g. nasir7" onChange={(event) => setUsername(event.target.value)} />
         <label className="label" htmlFor="jc-class">Class</label>
         <select id="jc-class" className="field" value={classLevel} onChange={(event) => setClassLevel(Number(event.target.value))}>
           {[6, 7, 8, 9, 10].map((level) => <option key={level} value={level}>Class {level}</option>)}

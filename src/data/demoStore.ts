@@ -3,8 +3,8 @@ import type { QuizOutcome } from '../features/quiz/QuizRunner'
 import type { Attempt, MentorData, MentorSession, StudentSummary } from '../features/mentor/types'
 
 /** The demo keeps everything in this browser only. Nothing is sent to a server. */
-const KEY = 'tutorbridge-demo-v2'
-export const DEMO_STUDENT_ID = 'demo-ravi'
+const KEY = 'tutorbridge-demo-v3'
+export const DEMO_STUDENT_ID = 'demo-nasir'
 
 interface DemoState {
   students: StudentSummary[]
@@ -23,7 +23,7 @@ function seed(): DemoState {
   return {
     students: [
       {
-        id: DEMO_STUDENT_ID, username: 'ravi7', displayName: 'Ravi', classLevel: 7,
+        id: DEMO_STUDENT_ID, username: 'nasir7', displayName: 'Nasir', classLevel: 7,
         attempts: [
           attempt('a1', 'How Plants Make Food', 3, 5, ['stomata', 'chlorophyll'], 2),
           attempt('a2', 'The Water Cycle', 4, 5, ['condensation'], 6),
@@ -98,7 +98,7 @@ export function useDemoMentor(): MentorData & { reset: () => void } {
   }, [])
 
   return {
-    mentorName: 'Meera',
+    mentorName: 'Aien',
     college: 'RV College of Engineering',
     demo: true,
     students: state.students,

@@ -13,7 +13,7 @@ export function DemoBar({ active, page = 'home' }: { active: 'student' | 'mentor
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <p className="label inline-flex w-fit items-center gap-2 rounded-md border-2 border-ink bg-sun px-2 py-1">
-        Demo · {active === 'student' ? 'You are Ravi, Class 7' : 'You are Meera, a mentor'}
+        Demo · {active === 'student' ? 'You are Nasir, Class 7' : 'You are Aien, a mentor'}
       </p>
       <div className="flex flex-wrap items-center gap-4">
         {page === 'home' ? (
@@ -39,17 +39,17 @@ export function DemoHome() {
 
       <section className="mt-8" aria-labelledby="quick-look">
         <p className="label inline-flex rounded-md border-2 border-ink bg-white px-2 py-1">Way 1 · Quick look · sample data · no account</p>
-        <h2 id="quick-look" className="mt-3 text-2xl font-extrabold">Look around as Ravi or Meera</h2>
+        <h2 id="quick-look" className="mt-3 text-2xl font-extrabold">Look around as Nasir or Aien</h2>
         <p className="mt-1 max-w-3xl font-medium">Sample people with sample scores. Everything stays in this browser. Nothing is sent to a server.</p>
         <div className="mt-4 grid gap-6 md:grid-cols-2">
           <Link to="/demo/student" className="box block p-6 no-underline transition-transform hover:-translate-y-0.5">
-            <p className="label">Student · Ravi, Class 7</p>
+            <p className="label">Student · Nasir, Class 7</p>
             <h3 className="mt-2 text-2xl font-extrabold">Make a quiz from a page</h3>
             <p className="mt-2 font-medium">Take a photo of a textbook page, or use a sample page. Then fill in the blanks.</p>
             <span className="btn btn-primary mt-5 w-full">Start as a student</span>
           </Link>
           <Link to="/demo/mentor" className="box block p-6 no-underline transition-transform hover:-translate-y-0.5">
-            <p className="label">Mentor · Meera</p>
+            <p className="label">Mentor · Aien</p>
             <h3 className="mt-2 text-2xl font-extrabold">See how students are doing</h3>
             <p className="mt-2 font-medium">Check scores and missed words. Log your sessions and download a certificate of hours.</p>
             <span className="btn mt-5 w-full">Start as a mentor</span>
@@ -59,8 +59,8 @@ export function DemoHome() {
           <h3 className="text-xl font-extrabold">Classes &amp; Live Classes</h3>
           <p className="mt-2 max-w-3xl font-medium">Open the mentor and the student in two tabs to see a live class connect.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <Link to="/demo/mentor/classes" className="btn">Classes as Meera (mentor)</Link>
-            <Link to="/demo/student/classes" className="btn">Classes as Ravi (student)</Link>
+            <Link to="/demo/mentor/classes" className="btn">Classes as Aien (mentor)</Link>
+            <Link to="/demo/student/classes" className="btn">Classes as Nasir (student)</Link>
           </div>
         </div>
       </section>

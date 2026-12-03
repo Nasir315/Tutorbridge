@@ -11,7 +11,7 @@ The first version did too much and was hard to understand. This rebuild keeps on
 - **Removed completely:** the ESP32 / Curiosity Kit hardware part, token and runtime stats, speech, QR codes and charts.
 - **Mentor screen does two things:** scores and missed words per student, and session logging with a PDF certificate of hours. The certificate is a record of logged time, not an official award. It makes no AICTE claim.
 - **New schema.** One migration (`20261203160000_simple_schema.sql`) replaces the prototype migrations. No hosted database ran the old schema.
-- **Demo is fully local.** `/demo` uses sample data in `localStorage`, so it works with no Supabase project. (Kept as "Way 1: Quick look"; own-name demo accounts were added in the final pass.)
+- **Demo is fully local.** `/demo` uses sample data in `localStorage`, so it works with no Supabase project. (Kept as "Way 1: Quick look"; own-name demo accounts were added in the final pass.) The sample people are Nasir (Class 7 student) and Aien (mentor).
 - **Style:** boxed white cards, 3px black borders, hard offset shadows, yellow, black and red-orange on off-white. Phones get one column with the quiz buttons in a bar at the bottom. Laptops get two columns (question and answer, or evidence and answer) and a table for mentors.
 - **Offline:** the app shell is a PWA. OCR files are cached the first time a photo is read.
 

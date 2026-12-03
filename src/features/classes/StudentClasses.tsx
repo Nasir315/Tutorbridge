@@ -6,7 +6,7 @@ import { CODE_RULE, SUBJECTS, classTitle, type StudentClass, type StudentClasses
 export function StudentClasses({ data, liveLink }: { data: StudentClassesData; liveLink: (roomId: string) => string }) {
   const live = data.myClasses.filter((item) => item.liveRoomId)
   return (
-    <div>
+    <div className="has-bottom-actions">
       <div className="mb-6">
         <p className="label mb-1">Classes</p>
         <h1 className="text-3xl font-extrabold lg:text-4xl">Your classes</h1>
@@ -17,7 +17,9 @@ export function StudentClasses({ data, liveLink }: { data: StudentClassesData; l
         <section key={item.id} className="box mb-6 bg-sun p-5 lg:p-6" aria-label="Live class now">
           <p className="label flex items-center gap-2"><span className="h-3 w-3 rounded-full border-2 border-ink bg-ember" aria-hidden /> Live now</p>
           <h2 className="mt-1 text-2xl font-extrabold">{classTitle(item)} with {item.mentorFirstName}</h2>
-          <Link to={liveLink(item.liveRoomId!)} className="btn btn-dark mt-4 w-full sm:w-auto sm:min-w-64">Join live class</Link>
+          <div className="class-actions">
+            <Link to={liveLink(item.liveRoomId!)} className="btn btn-dark mt-4 w-full sm:w-auto sm:min-w-64">Join live class</Link>
+          </div>
           <p className="mt-3 text-sm font-semibold break-all">Link: {window.location.origin}{liveLink(item.liveRoomId!)}</p>
         </section>
       ))}
@@ -83,7 +85,7 @@ function MyClass({ item, data, liveLink }: { item: StudentClass; data: StudentCl
       )}
       {item.myStatus === 'approved' && (
         item.liveRoomId
-          ? <Link to={liveLink(item.liveRoomId)} className="btn btn-primary btn-small mt-3 w-full">Join live class</Link>
+          ? <div className="class-actions"><Link to={liveLink(item.liveRoomId)} className="btn btn-primary btn-small mt-3 w-full">Join live class</Link></div>
           : <p className="mt-2 text-sm font-semibold">No live class right now. Your mentor starts it at class time.</p>
       )}
       {error && <div className="mt-2"><Notice tone="error">{error}</Notice></div>}

@@ -9,7 +9,7 @@ export function MentorClasses({ data, liveLink }: { data: MentorClassesData; liv
   const [tab, setTab] = useState<Tab>('classes')
   const waiting = data.requests.filter((request) => !request.invited).length
   return (
-    <div>
+    <div className="has-bottom-actions">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="label mb-1">Mentor · Classes</p>
@@ -111,7 +111,7 @@ function ClassCard({ item, data, liveLink }: { item: MentorClass; data: MentorCl
       )}
 
       {error && <div className="mt-3"><Notice tone="error">{error}</Notice></div>}
-      <div className="mt-5">
+      <div className="class-actions mt-5">
         {item.liveRoomId ? (
           <Link to={liveLink(item.liveRoomId)} className="btn btn-primary w-full">Go to live class</Link>
         ) : (

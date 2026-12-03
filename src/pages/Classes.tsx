@@ -85,14 +85,14 @@ export function DemoLive() {
   } else if (entry === 'ended') {
     body = <Gate title="This live class has ended" text="Start a new one from the mentor’s Classes page." back={back} />
   } else if (entry === 'not-member') {
-    body = <Gate title="Only students in this class can join" text="Ravi is not in this class, so he cannot join its live class." back={back} />
+    body = <Gate title="Only students in this class can join" text="Nasir is not in this class, so he cannot join its live class." back={back} />
   } else {
     body = (
       <LiveRoom
         demo
         roomId={roomId}
         title={demo.title}
-        me={{ id: meId, name: as === 'mentor' ? 'Meera' : 'Ravi', role: as }}
+        me={{ id: meId, name: as === 'mentor' ? 'Aien' : 'Nasir', role: as }}
         mentorId={demo.mentorId}
         names={demo.names ?? undefined}
         makeBus={broadcastBus(roomId)}
@@ -107,7 +107,7 @@ export function DemoLive() {
   return (
     <Page right={<Link to="/demo" className="btn btn-small">Exit demo</Link>}>
       <p className="label mb-5 inline-flex w-fit items-center gap-2 rounded-md border-2 border-ink bg-sun px-2 py-1">
-        Demo · {as === 'mentor' ? 'You are Meera, a mentor' : 'You are Ravi, Class 7'} · This tab only talks to other tabs in this browser
+        Demo · {as === 'mentor' ? 'You are Aien, a mentor' : 'You are Nasir, Class 7'} · This tab only talks to other tabs in this browser
       </p>
       {body}
     </Page>

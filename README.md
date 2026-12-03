@@ -84,7 +84,7 @@ The demo page (`/demo`) shows two clearly labelled ways to try TutorBridge:
 
 | | Way 1: Quick look | Way 2: Your own demo account |
 |---|---|---|
-| Who you are | Sample people: Ravi (student, Class 7) and Meera (mentor) | A student or mentor **with your own first name** |
+| Who you are | Sample people: Nasir (student, Class 7) and Aien (mentor) | A student or mentor **with your own first name** |
 | Where data lives | Only in this browser (`localStorage`). Nothing is sent to a server | Online, in the demo store (Netlify Blobs: a free key-value store, no database) |
 | Across devices | No | Yes. Log in on another phone or laptop with your username + 6-digit PIN |
 | Live classes | Two tabs of one browser (`BroadcastChannel`) | Two different devices |

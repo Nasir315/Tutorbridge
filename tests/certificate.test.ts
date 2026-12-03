@@ -14,16 +14,16 @@ import {
 import { makeCertificatePdf } from '../src/lib/certificatePdf'
 
 const sessions: MentorSession[] = [
-  { id: 's1', date: '2026-11-24', minutes: 60, topic: 'Plant words and photosynthesis', studentId: 'ravi', source: 'manual' },
+  { id: 's1', date: '2026-11-24', minutes: 60, topic: 'Plant words and photosynthesis', studentId: 'nasir', source: 'manual' },
   { id: 's2', date: '2026-11-28', minutes: 45, topic: 'Water cycle practice', studentId: 'imran', source: 'manual' },
-  { id: 's3', date: '2026-12-01', minutes: 60, topic: 'Science live class', studentId: null, source: 'live', attendees: ['Ravi', 'Asha'] },
+  { id: 's3', date: '2026-12-01', minutes: 60, topic: 'Science live class', studentId: null, source: 'live', attendees: ['Nasir', 'Asha'] },
   { id: 's4', date: '2026-12-03', minutes: 90, topic: 'Group reading session', studentId: null, source: 'manual' },
 ]
 
 describe('certificate record', () => {
   it('splits verified live-class hours from hours the mentor logged', () => {
     const record = buildCertificateRecord({
-      mentorName: 'Meera',
+      mentorName: 'Aien',
       college: 'RV College of Engineering',
       sessions,
       studentCount: 3,
@@ -36,7 +36,7 @@ describe('certificate record', () => {
     expect(record.verifiedMinutes).toBe(60)
     expect(record.loggedMinutes).toBe(195)
     expect(record.sessionCount).toBe(4)
-    expect(record.studentCount).toBe(3) // Ravi, Imran, and Asha
+    expect(record.studentCount).toBe(3) // Nasir, Imran, and Asha
     expect(record.from).toBe('2026-11-24')
     expect(record.to).toBe('2026-12-03')
     expect(record.subjects).toEqual([
@@ -56,7 +56,7 @@ describe('certificate record', () => {
 
   it('round-trips the details stored in the QR token', async () => {
     const record = buildCertificateRecord({
-      mentorName: 'Meera',
+      mentorName: 'Aien',
       college: 'RV College of Engineering',
       sessions,
       studentCount: 3,
@@ -76,7 +76,7 @@ describe('certificate record', () => {
   })
 
   it('rejects a token whose checksum was changed', async () => {
-    const record = buildCertificateRecord({ mentorName: 'Meera', sessions, issuedAt: new Date(2026, 11, 3), idNonce: 'A1B2C3' })
+    const record = buildCertificateRecord({ mentorName: 'Aien', sessions, issuedAt: new Date(2026, 11, 3), idNonce: 'A1B2C3' })
     const token = await encodeCertificateToken(record)
     const broken = token.slice(0, -1) + (token.endsWith('a') ? 'b' : 'a')
     const result = await decodeCertificateToken(broken)
@@ -98,7 +98,7 @@ function pdfText(doc: { output: (type: 'arraybuffer') => ArrayBuffer }): string 
 describe('certificate PDF', () => {
   it('prints the required lines, a demo watermark, and keeps text inside its boxes', async () => {
     const { doc, record, blocks, pageWidth, url } = await makeCertificatePdf({
-      mentorName: 'Meera',
+      mentorName: 'Aien',
       college: 'RV College of Engineering',
       sessions,
       studentCount: 3,
@@ -111,7 +111,7 @@ describe('certificate PDF', () => {
     for (const snippet of [
       'CERTIFICATE OF MENTORING',
       'This is to certify that',
-      'Meera',
+      'Aien',
       'RV College of Engineering',
       'Class 6',
       'government-school students',

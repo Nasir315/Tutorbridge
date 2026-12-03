@@ -13,18 +13,18 @@ const outdir = process.argv[2] || join(dirname(fileURLToPath(import.meta.url)), 
 mkdirSync(outdir, { recursive: true })
 
 const typical: MentorSession[] = [
-  { id: 's1', date: '2026-11-24', minutes: 60, topic: 'Plant words and photosynthesis', studentId: 'ravi', source: 'manual' },
+  { id: 's1', date: '2026-11-24', minutes: 60, topic: 'Plant words and photosynthesis', studentId: 'nasir', source: 'manual' },
   { id: 's2', date: '2026-11-28', minutes: 45, topic: 'Water cycle practice', studentId: 'imran', source: 'manual' },
-  { id: 's3', date: '2026-12-01', minutes: 60, topic: 'Science live class', studentId: null, source: 'live', attendees: ['Ravi', 'Asha'] },
+  { id: 's3', date: '2026-12-01', minutes: 60, topic: 'Science live class', studentId: null, source: 'live', attendees: ['Nasir', 'Asha'] },
   { id: 's4', date: '2026-12-03', minutes: 90, topic: 'Group reading session', studentId: null, source: 'manual' },
 ]
 
 const variants: { slug: string; title: string; input: Parameters<typeof makeCertificatePdf>[0] }[] = [
   {
-    slug: 'demo-meera',
+    slug: 'demo-aien',
     title: 'Demo certificate (typical demo data)',
     input: {
-      mentorName: 'Meera',
+      mentorName: 'Aien',
       college: 'RV College of Engineering',
       sessions: typical,
       studentCount: 3,

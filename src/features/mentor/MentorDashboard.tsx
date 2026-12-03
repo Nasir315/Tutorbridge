@@ -185,7 +185,7 @@ function AddStudent({ data }: { data: MentorData }) {
         <label className="label" htmlFor="s-name">First name</label>
         <input id="s-name" className="field" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={40} />
         <label className="label" htmlFor="s-user">Username</label>
-        <input id="s-user" className="field" value={username} onChange={(event) => setUsername(event.target.value)} autoCapitalize="off" maxLength={16} placeholder="e.g. ravi7" />
+        <input id="s-user" className="field" value={username} onChange={(event) => setUsername(event.target.value)} autoCapitalize="off" maxLength={16} placeholder="e.g. nasir7" />
         <label className="label" htmlFor="s-class">Class</label>
         <select id="s-class" className="field" value={classLevel} onChange={(event) => setClassLevel(Number(event.target.value))}>
           {[6, 7, 8, 9, 10].map((level) => <option key={level} value={level}>Class {level}</option>)}

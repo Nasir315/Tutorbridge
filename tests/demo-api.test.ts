@@ -50,8 +50,8 @@ describe('demo accounts', () => {
     for (const firstName of ['', 'A', 'Asha Kumari Devi Rao Long Name', 'asha@mail.com', '9876543210', '<b>x</b>']) {
       expect((await call('POST', '/accounts', { body: { role: 'student', firstName, classLevel: 7 } })).status).toBe(400)
     }
-    expect((await call('POST', '/accounts', { body: { role: 'student', firstName: 'Ravi', classLevel: 12 } })).status).toBe(400)
-    expect((await call('POST', '/accounts', { body: { role: 'admin', firstName: 'Ravi' } })).status).toBe(400)
+    expect((await call('POST', '/accounts', { body: { role: 'student', firstName: 'Nasir', classLevel: 12 } })).status).toBe(400)
+    expect((await call('POST', '/accounts', { body: { role: 'admin', firstName: 'Nasir' } })).status).toBe(400)
   })
 
   it('limits how many accounts one network can make', async () => {
@@ -70,20 +70,20 @@ describe('demo accounts', () => {
     // Her own phone, with its device token, still works.
     expect((await call('GET', '/me', { token: asha.token })).status).toBe(200)
 
-    const ravi = await account('student', 'Ravi')
+    const nasir = await account('student', 'Nasir')
     for (let i = 0; i < LIMITS.pinTriesPerIpPerQuarter; i += 1) {
-      const username = i % 4 === 0 ? ravi.person.username : `nobody${i}`
+      const username = i % 4 === 0 ? nasir.person.username : `nobody${i}`
       expect((await call('POST', '/login', { body: { username, pin: '000000' }, ip: '10.8.8.8' })).status).toBe(401)
     }
-    expect((await call('POST', '/login', { body: { username: ravi.person.username, pin: ravi.pin }, ip: '10.8.8.8' })).status).toBe(429)
-    expect((await call('POST', '/login', { body: { username: ravi.person.username, pin: ravi.pin }, ip: '10.9.9.9' })).status).toBe(200)
+    expect((await call('POST', '/login', { body: { username: nasir.person.username, pin: nasir.pin }, ip: '10.8.8.8' })).status).toBe(429)
+    expect((await call('POST', '/login', { body: { username: nasir.person.username, pin: nasir.pin }, ip: '10.9.9.9' })).status).toBe(200)
   })
 
   it('deletes everything 7 days after the account was made', async () => {
-    const meera = await account('mentor', 'Meera')
-    await call('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Science', classLevel: 7, weeklySlot: 'Saturdays, 10 AM', maxStudents: 5 } })
+    const aien = await account('mentor', 'Aien')
+    await call('POST', '/mentor/classes', { token: aien.token, body: { subject: 'Science', classLevel: 7, weeklySlot: 'Saturdays, 10 AM', maxStudents: 5 } })
     clock = new Date(clock.getTime() + 7 * 86400000 + 1000)
-    expect((await call('GET', '/me', { token: meera.token })).status).toBe(401)
+    expect((await call('GET', '/me', { token: aien.token })).status).toBe(401)
     await account('student', 'Next')
     const left = await stored()
     expect(left.people).toHaveLength(1)
@@ -94,19 +94,19 @@ describe('demo accounts', () => {
 
 describe('mentor and student connect through Classes', () => {
   it('a student joins with the class code and the mentor sees her real scores and missed words', async () => {
-    const meera = await account('mentor', 'Meera')
-    await call('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Science', classLevel: 7, weeklySlot: 'Saturdays, 10 AM', maxStudents: 5 } })
-    const classes = await call('GET', '/mentor/classes', { token: meera.token })
+    const aien = await account('mentor', 'Aien')
+    await call('POST', '/mentor/classes', { token: aien.token, body: { subject: 'Science', classLevel: 7, weeklySlot: 'Saturdays, 10 AM', maxStudents: 5 } })
+    const classes = await call('GET', '/mentor/classes', { token: aien.token })
     const code = classes.data.classes[0].code
     expect(code).toMatch(/^[A-Z2-9]{6}$/)
 
     // Before joining, the mentor cannot see the student.
     const asha = await account('student', 'Asha')
-    expect((await call('GET', '/mentor/overview', { token: meera.token })).data.students).toHaveLength(0)
+    expect((await call('GET', '/mentor/overview', { token: aien.token })).data.students).toHaveLength(0)
 
     expect((await call('POST', '/student/join-code', { token: asha.token, body: { code: code.toLowerCase() } })).status).toBe(200)
     await call('POST', '/student/attempts', { token: asha.token, body: { title: 'How Plants Make Food', score: 3, total: 5, missedWords: ['stomata', 'chlorophyll'] } })
-    const overview = await call('GET', '/mentor/overview', { token: meera.token })
+    const overview = await call('GET', '/mentor/overview', { token: aien.token })
     expect(overview.data.students).toHaveLength(1)
     expect(overview.data.students[0]).toMatchObject({ displayName: 'Asha', attempts: [{ score: 3, total: 5, missedWords: ['stomata', 'chlorophyll'] }] })
 
@@ -116,73 +116,73 @@ describe('mentor and student connect through Classes', () => {
   })
 
   it('a student can sign up with the class code straight away', async () => {
-    const meera = await account('mentor', 'Meera')
-    await call('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Maths', classLevel: 6, weeklySlot: 'Sundays', maxStudents: 3 } })
-    const code = (await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0].code
+    const aien = await account('mentor', 'Aien')
+    await call('POST', '/mentor/classes', { token: aien.token, body: { subject: 'Maths', classLevel: 6, weeklySlot: 'Sundays', maxStudents: 3 } })
+    const code = (await call('GET', '/mentor/classes', { token: aien.token })).data.classes[0].code
     await account('student', 'Imran', { classCode: code, classLevel: 6 })
-    expect((await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0].members.map((m: { name: string }) => m.name)).toEqual(['Imran'])
+    expect((await call('GET', '/mentor/classes', { token: aien.token })).data.classes[0].members.map((m: { name: string }) => m.name)).toEqual(['Imran'])
     expect((await call('POST', '/accounts', { body: { role: 'student', firstName: 'Kid', classLevel: 6, classCode: 'ZZZZZZ' } })).status).toBe(404)
   })
 
   it('asks to join, invites from an anonymous help request, and checks scores are sane', async () => {
-    const meera = await account('mentor', 'Meera')
-    await call('POST', '/mentor/classes', { token: meera.token, body: { subject: 'English', classLevel: 7, weeklySlot: 'Fridays', maxStudents: 4 } })
-    const classId = (await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0].id
-    const ravi = await account('student', 'Ravi')
-    const open = await call('GET', '/student/classes', { token: ravi.token })
-    expect(open.data.openClasses[0]).toMatchObject({ mentorFirstName: 'Meera', seatsLeft: 4 })
-    await call('POST', '/student/ask', { token: ravi.token, body: { classId } })
-    let mine = (await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0]
-    expect(mine.pending.map((p: { name: string }) => p.name)).toEqual(['Ravi'])
-    await call('POST', '/mentor/answer-join', { token: meera.token, body: { classId, studentId: mine.pending[0].id, approve: true } })
-    mine = (await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0]
+    const aien = await account('mentor', 'Aien')
+    await call('POST', '/mentor/classes', { token: aien.token, body: { subject: 'English', classLevel: 7, weeklySlot: 'Fridays', maxStudents: 4 } })
+    const classId = (await call('GET', '/mentor/classes', { token: aien.token })).data.classes[0].id
+    const nasir = await account('student', 'Nasir')
+    const open = await call('GET', '/student/classes', { token: nasir.token })
+    expect(open.data.openClasses[0]).toMatchObject({ mentorFirstName: 'Aien', seatsLeft: 4 })
+    await call('POST', '/student/ask', { token: nasir.token, body: { classId } })
+    let mine = (await call('GET', '/mentor/classes', { token: aien.token })).data.classes[0]
+    expect(mine.pending.map((p: { name: string }) => p.name)).toEqual(['Nasir'])
+    await call('POST', '/mentor/answer-join', { token: aien.token, body: { classId, studentId: mine.pending[0].id, approve: true } })
+    mine = (await call('GET', '/mentor/classes', { token: aien.token })).data.classes[0]
     expect(mine.members).toHaveLength(1)
 
     const kavya = await account('student', 'Kavya')
     await call('POST', '/student/requests', { token: kavya.token, body: { subject: 'English' } })
-    const requests = (await call('GET', '/mentor/classes', { token: meera.token })).data.requests
+    const requests = (await call('GET', '/mentor/classes', { token: aien.token })).data.requests
     expect(requests).toHaveLength(1)
     expect(JSON.stringify(requests)).not.toContain('Kavya')
-    await call('POST', '/mentor/invite', { token: meera.token, body: { classId, requestId: requests[0].id } })
+    await call('POST', '/mentor/invite', { token: aien.token, body: { classId, requestId: requests[0].id } })
     await call('POST', '/student/answer-invite', { token: kavya.token, body: { classId, accept: true } })
-    expect((await call('GET', '/mentor/overview', { token: meera.token })).data.students.map((s: { displayName: string }) => s.displayName).sort()).toEqual(['Kavya', 'Ravi'])
+    expect((await call('GET', '/mentor/overview', { token: aien.token })).data.students.map((s: { displayName: string }) => s.displayName).sort()).toEqual(['Kavya', 'Nasir'])
 
-    expect((await call('POST', '/student/attempts', { token: ravi.token, body: { title: 'X', score: 9, total: 5 } })).status).toBe(400)
-    expect((await call('POST', '/mentor/classes', { token: ravi.token, body: { subject: 'English', classLevel: 7, weeklySlot: 'x', maxStudents: 4 } })).status).toBe(403)
+    expect((await call('POST', '/student/attempts', { token: nasir.token, body: { title: 'X', score: 9, total: 5 } })).status).toBe(400)
+    expect((await call('POST', '/mentor/classes', { token: nasir.token, body: { subject: 'English', classLevel: 7, weeklySlot: 'x', maxStudents: 4 } })).status).toBe(403)
   })
 })
 
 describe('live classes', () => {
   it('only members get in, signals pass between them, and ending saves verified minutes from the server', async () => {
-    const meera = await account('mentor', 'Meera')
-    await call('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Science', classLevel: 7, weeklySlot: 'Sat', maxStudents: 5 } })
-    const { id: classId, code } = (await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0]
+    const aien = await account('mentor', 'Aien')
+    await call('POST', '/mentor/classes', { token: aien.token, body: { subject: 'Science', classLevel: 7, weeklySlot: 'Sat', maxStudents: 5 } })
+    const { id: classId, code } = (await call('GET', '/mentor/classes', { token: aien.token })).data.classes[0]
     const asha = await account('student', 'Asha', { classCode: code })
     const stranger = await account('student', 'Stranger')
-    const { roomId } = (await call('POST', '/mentor/live/start', { token: meera.token, body: { classId } })).data
+    const { roomId } = (await call('POST', '/mentor/live/start', { token: aien.token, body: { classId } })).data
     expect((await call('GET', '/student/classes', { token: asha.token })).data.myClasses[0].liveRoomId).toBe(roomId)
 
     expect((await call('GET', `/live/${roomId}`, { token: stranger.token })).status).toBe(403)
     const room = await call('GET', `/live/${roomId}`, { token: asha.token })
-    expect(room.data.names).toContainEqual([meera.person.id, 'Meera'])
+    expect(room.data.names).toContainEqual([aien.person.id, 'Aien'])
 
     const start = (await call('GET', `/live/${roomId}/signals?start=1`, { token: asha.token })).data.last
-    await call('POST', `/live/${roomId}/signals`, { token: meera.token, body: { signals: [{ type: 'hello', from: meera.person.id, name: 'Meera', role: 'mentor' }] } })
+    await call('POST', `/live/${roomId}/signals`, { token: aien.token, body: { signals: [{ type: 'hello', from: aien.person.id, name: 'Aien', role: 'mentor' }] } })
     const got = await call('GET', `/live/${roomId}/signals?after=${start}`, { token: asha.token })
-    expect(got.data.signals).toEqual([{ type: 'hello', from: meera.person.id, name: 'Meera', role: 'mentor' }])
+    expect(got.data.signals).toEqual([{ type: 'hello', from: aien.person.id, name: 'Aien', role: 'mentor' }])
     // Nobody can pretend to be someone else, and students cannot end the class.
-    expect((await call('POST', `/live/${roomId}/signals`, { token: asha.token, body: { signals: [{ type: 'hello', from: meera.person.id }] } })).status).toBe(403)
+    expect((await call('POST', `/live/${roomId}/signals`, { token: asha.token, body: { signals: [{ type: 'hello', from: aien.person.id }] } })).status).toBe(403)
     expect((await call('POST', `/live/${roomId}/signals`, { token: asha.token, body: { signals: [{ type: 'end', from: asha.person.id }] } })).status).toBe(403)
     expect((await call('POST', `/live/${roomId}/end`, { token: asha.token })).status).toBe(403)
 
     await call('POST', `/live/${roomId}/heartbeat`, { token: asha.token })
     clock = new Date(clock.getTime() + 20 * 60000)
     await call('POST', `/live/${roomId}/heartbeat`, { token: asha.token })
-    const ended = await call('POST', `/live/${roomId}/end`, { token: meera.token })
+    const ended = await call('POST', `/live/${roomId}/end`, { token: aien.token })
     expect(ended.data).toMatchObject({ saved: true, attendees: 1 })
     expect(ended.data.minutes).toBeGreaterThanOrEqual(20)
     expect(ended.data.minutes).toBeLessThanOrEqual(21)
-    const sessions = (await call('GET', '/mentor/overview', { token: meera.token })).data.sessions
+    const sessions = (await call('GET', '/mentor/overview', { token: aien.token })).data.sessions
     expect(sessions[0]).toMatchObject({ source: 'live', attendees: ['Asha'] })
     expect((await call('GET', `/live/${roomId}/signals?after=0`, { token: asha.token })).data.ended).toBe(true)
   })
@@ -198,7 +198,7 @@ describe('stays inside the free tier', () => {
 
   it('stops making accounts at the total cap and the daily cap', async () => {
     const small = (limits: Partial<typeof LIMITS>) => createApi({ store, ip: '10.5.5.5', salt: 'test', now: () => clock, limits })
-    const make = (a: ReturnType<typeof small>) => a.handle(new Request('https://demo.test/api/demo/accounts', { method: 'POST', body: JSON.stringify({ role: 'mentor', firstName: 'Meera' }) }))
+    const make = (a: ReturnType<typeof small>) => a.handle(new Request('https://demo.test/api/demo/accounts', { method: 'POST', body: JSON.stringify({ role: 'mentor', firstName: 'Aien' }) }))
     const full = small({ maxPeople: 3, accountsPerIpPerHour: 100 })
     for (let i = 0; i < 3; i += 1) expect((await make(full)).status).toBe(201)
     expect((await make(full)).status).toBe(503)
@@ -226,10 +226,10 @@ describe('stays inside the free tier', () => {
   })
 
   it('needs no scheduled cleanup: expired demo data goes away on the next use, live-class values too', async () => {
-    const meera = await account('mentor', 'Meera')
-    await call('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Science', classLevel: 7, weeklySlot: 'Sat', maxStudents: 5 } })
-    const classId = (await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0].id
-    const { roomId } = (await call('POST', '/mentor/live/start', { token: meera.token, body: { classId } })).data
+    const aien = await account('mentor', 'Aien')
+    await call('POST', '/mentor/classes', { token: aien.token, body: { subject: 'Science', classLevel: 7, weeklySlot: 'Sat', maxStudents: 5 } })
+    const classId = (await call('GET', '/mentor/classes', { token: aien.token })).data.classes[0].id
+    const { roomId } = (await call('POST', '/mentor/live/start', { token: aien.token, body: { classId } })).data
     expect(store.keys()).toContain(`room/${roomId}`)
     clock = new Date(clock.getTime() + 8 * 86400000)
     await account('student', 'Next')
@@ -237,24 +237,24 @@ describe('stays inside the free tier', () => {
   })
 
   it('a live class reads and writes only that class\'s small value, and keeps every message when people write together', async () => {
-    const meera = await account('mentor', 'Meera')
-    await call('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Science', classLevel: 7, weeklySlot: 'Sat', maxStudents: 5 } })
-    const { id: classId, code } = (await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0]
-    const kids = await Promise.all(['Asha', 'Ravi', 'Kavya'].map((name) => account('student', name, { classCode: code })))
-    const { roomId } = (await call('POST', '/mentor/live/start', { token: meera.token, body: { classId } })).data
+    const aien = await account('mentor', 'Aien')
+    await call('POST', '/mentor/classes', { token: aien.token, body: { subject: 'Science', classLevel: 7, weeklySlot: 'Sat', maxStudents: 5 } })
+    const { id: classId, code } = (await call('GET', '/mentor/classes', { token: aien.token })).data.classes[0]
+    const kids = await Promise.all(['Asha', 'Nasir', 'Kavya'].map((name) => account('student', name, { classCode: code })))
+    const { roomId } = (await call('POST', '/mentor/live/start', { token: aien.token, body: { classId } })).data
     // A second "start" returns the same running class.
-    expect((await call('POST', '/mentor/live/start', { token: meera.token, body: { classId } })).data.roomId).toBe(roomId)
+    expect((await call('POST', '/mentor/live/start', { token: aien.token, body: { classId } })).data.roomId).toBe(roomId)
     for (const kid of kids) expect((await call('GET', `/live/${roomId}`, { token: kid.token })).status).toBe(200)
 
     const writes = await Promise.all(kids.flatMap((kid) => Array.from({ length: 5 }, (_, n) => call('POST', `/live/${roomId}/signals`, { token: kid.token, body: { signals: [{ type: 'state', from: kid.person.id, n }] } }))))
     expect(writes.every((w) => w.status === 200)).toBe(true)
-    const got = await call('GET', `/live/${roomId}/signals?after=0`, { token: meera.token })
+    const got = await call('GET', `/live/${roomId}/signals?after=0`, { token: aien.token })
     expect(got.data.signals).toHaveLength(15)
 
     // Polling is one read of the class's value (the login is remembered between calls when a cache is passed).
     const cache = new Map()
     const polled = () => createApi({ store, ip: '10.0.0.1', salt: 'test', now: () => clock, tokenCache: cache })
-    const poll = () => polled().handle(new Request(`https://demo.test/api/demo/live/${roomId}/signals?after=0`, { headers: { authorization: `Bearer ${meera.token}` } }))
+    const poll = () => polled().handle(new Request(`https://demo.test/api/demo/live/${roomId}/signals?after=0`, { headers: { authorization: `Bearer ${aien.token}` } }))
     await poll()
     const before = { ...store.calls }
     expect((await poll()).status).toBe(200)
@@ -263,19 +263,19 @@ describe('stays inside the free tier', () => {
   })
 
   it('ends a class once, saves the hours once, and clears the live link', async () => {
-    const meera = await account('mentor', 'Meera')
-    await call('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Maths', classLevel: 6, weeklySlot: 'Sun', maxStudents: 5 } })
-    const { id: classId, code } = (await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0]
+    const aien = await account('mentor', 'Aien')
+    await call('POST', '/mentor/classes', { token: aien.token, body: { subject: 'Maths', classLevel: 6, weeklySlot: 'Sun', maxStudents: 5 } })
+    const { id: classId, code } = (await call('GET', '/mentor/classes', { token: aien.token })).data.classes[0]
     const asha = await account('student', 'Asha', { classCode: code, classLevel: 6 })
-    const { roomId } = (await call('POST', '/mentor/live/start', { token: meera.token, body: { classId } })).data
+    const { roomId } = (await call('POST', '/mentor/live/start', { token: aien.token, body: { classId } })).data
     await call('GET', `/live/${roomId}`, { token: asha.token })
     await call('POST', `/live/${roomId}/heartbeat`, { token: asha.token })
-    const both = await Promise.all([call('POST', `/live/${roomId}/end`, { token: meera.token }), call('POST', `/live/${roomId}/end`, { token: meera.token })])
+    const both = await Promise.all([call('POST', `/live/${roomId}/end`, { token: aien.token }), call('POST', `/live/${roomId}/end`, { token: aien.token })])
     expect(both.map((r) => r.data.saved)).toEqual([true, true])
     expect(both[0].data).toEqual(both[1].data)
-    const sessions = (await call('GET', '/mentor/overview', { token: meera.token })).data.sessions
+    const sessions = (await call('GET', '/mentor/overview', { token: aien.token })).data.sessions
     expect(sessions.filter((s: { source: string }) => s.source === 'live')).toHaveLength(1)
-    expect((await call('GET', '/mentor/classes', { token: meera.token })).data.classes[0].liveRoomId).toBeNull()
+    expect((await call('GET', '/mentor/classes', { token: aien.token })).data.classes[0].liveRoomId).toBeNull()
     expect((await call('GET', '/student/classes', { token: asha.token })).data.myClasses[0].liveRoomId).toBeNull()
   })
 })
@@ -307,17 +307,17 @@ describe('stays reliable when storage misbehaves', () => {
     const flaky = new FlakyBlobs()
     // How the function used to run: one client made at start-up and kept.
     const old = flaky.client()
-    const meera = (await callOn({ store: old }, 'POST', '/accounts', { body: { role: 'mentor', firstName: 'Meera' } })).data
+    const aien = (await callOn({ store: old }, 'POST', '/accounts', { body: { role: 'mentor', firstName: 'Aien' } })).data
     flaky.expireTokens()
-    const stale = await callOn({ store: old }, 'GET', '/me', { token: meera.token })
+    const stale = await callOn({ store: old }, 'GET', '/me', { token: aien.token })
     expect(stale.status).toBe(503)
     // How it runs now: a new client for each request, and a failed call retried on another new client.
     const fresh = withRetries(() => flaky.client(), { baseDelayMs: 1 })
-    expect((await callOn({ store: fresh }, 'GET', '/me', { token: meera.token })).status).toBe(200)
+    expect((await callOn({ store: fresh }, 'GET', '/me', { token: aien.token })).status).toBe(200)
     // The token expiring in the middle of a request is also survived.
     const mid = withRetries(() => flaky.client(), { baseDelayMs: 1 })
     flaky.expireTokens()
-    expect((await callOn({ store: mid }, 'GET', '/me', { token: meera.token })).status).toBe(200)
+    expect((await callOn({ store: mid }, 'GET', '/me', { token: aien.token })).status).toBe(200)
   })
 
   it('runs the whole sign-up, join, live class and end flow with random storage failures and concurrency', async () => {
@@ -331,25 +331,25 @@ describe('stays reliable when storage misbehaves', () => {
         return result.data
       }
 
-      const meera = await ok(run('POST', '/accounts', { body: { role: 'mentor', firstName: 'Meera' } }))
-      await ok(run('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Maths', classLevel: 6, weeklySlot: 'Sun', maxStudents: 8 } }))
-      const { id: classId, code } = (await ok(run('GET', '/mentor/classes', { token: meera.token }))).classes[0]
+      const aien = await ok(run('POST', '/accounts', { body: { role: 'mentor', firstName: 'Aien' } }))
+      await ok(run('POST', '/mentor/classes', { token: aien.token, body: { subject: 'Maths', classLevel: 6, weeklySlot: 'Sun', maxStudents: 8 } }))
+      const { id: classId, code } = (await ok(run('GET', '/mentor/classes', { token: aien.token }))).classes[0]
       // Eight students sign up and join at the same moment.
       const students = await Promise.all(Array.from({ length: 8 }, (_, i) => ok(run('POST', '/accounts', { body: { role: 'student', firstName: `Kid${'abcdefgh'[i]}`, classLevel: 6, classCode: code } }))))
-      const { roomId } = await ok(run('POST', '/mentor/live/start', { token: meera.token, body: { classId } }))
+      const { roomId } = await ok(run('POST', '/mentor/live/start', { token: aien.token, body: { classId } }))
       await Promise.all(students.map((kid) => ok(run('POST', `/live/${roomId}/heartbeat`, { token: kid.token }))))
       await Promise.all(students.slice(0, 3).map((kid) => ok(run('GET', `/live/${roomId}/signals?after=0`, { token: kid.token }))))
       clock = new Date(clock.getTime() + 10 * 60000)
       await Promise.all(students.map((kid) => ok(run('POST', `/live/${roomId}/heartbeat`, { token: kid.token }))))
       // The mentor taps End class three times, two at once and one later (as a retry would).
-      const ends = await Promise.all([ok(run('POST', `/live/${roomId}/end`, { token: meera.token })), ok(run('POST', `/live/${roomId}/end`, { token: meera.token }))])
-      ends.push(await ok(run('POST', `/live/${roomId}/end`, { token: meera.token })))
+      const ends = await Promise.all([ok(run('POST', `/live/${roomId}/end`, { token: aien.token })), ok(run('POST', `/live/${roomId}/end`, { token: aien.token }))])
+      ends.push(await ok(run('POST', `/live/${roomId}/end`, { token: aien.token })))
       for (const result of ends) expect(result).toMatchObject({ saved: true, attendees: 8 })
       expect(new Set(ends.map((r) => r.minutes)).size).toBe(1)
 
-      const overview = await ok(run('GET', '/mentor/overview', { token: meera.token }))
+      const overview = await ok(run('GET', '/mentor/overview', { token: aien.token }))
       expect(overview.sessions.filter((x: { source: string }) => x.source === 'live')).toHaveLength(1)
-      expect((await ok(run('GET', '/mentor/classes', { token: meera.token }))).classes[0].liveRoomId).toBeNull()
+      expect((await ok(run('GET', '/mentor/classes', { token: aien.token }))).classes[0].liveRoomId).toBeNull()
       expect(flaky.failures, `seed ${seed} should have injected faults`).toBeGreaterThan(0)
     }
   })
@@ -368,8 +368,8 @@ describe('stays reliable when storage misbehaves', () => {
       const flaky = new FlakyBlobs({ staleRate: 0.5, random: seeded(seed) })
       const store = withRetries(() => flaky.client(), { baseDelayMs: 1 })
       const run = (method: string, path: string, options: { token?: string; body?: unknown } = {}) => callOn({ store, ip: `10.${seed}.1.1` }, method, path, options)
-      const meera = (await run('POST', '/accounts', { body: { role: 'mentor', firstName: 'Meera' } })).data
-      await run('POST', '/mentor/classes', { token: meera.token, body: { subject: 'Maths', classLevel: 6, weeklySlot: 'Sun', maxStudents: 8 } })
+      const aien = (await run('POST', '/accounts', { body: { role: 'mentor', firstName: 'Aien' } })).data
+      await run('POST', '/mentor/classes', { token: aien.token, body: { subject: 'Maths', classLevel: 6, weeklySlot: 'Sun', maxStudents: 8 } })
       const state = JSON.parse((await flaky.backing.get('state'))!.data) as { classes: { code: string }[] }
       const joins = await Promise.all(Array.from({ length: 4 }, (_, i) => run('POST', '/accounts', { body: { role: 'student', firstName: `Kid${'abcd'[i]}`, classLevel: 6, classCode: state.classes[0].code } })))
       expect(joins.map((r) => r.status), `seed ${seed}`).toEqual([201, 201, 201, 201])

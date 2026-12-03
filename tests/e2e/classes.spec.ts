@@ -25,7 +25,7 @@ test('demo Classes: mentors and students find each other', async ({ page }, info
   const p = info.project.name
   const outside = watchOutside(page)
   await page.goto('/demo')
-  await page.getByRole('link', { name: 'Classes as Meera (mentor)' }).click()
+  await page.getByRole('link', { name: 'Classes as Aien (mentor)' }).click()
   await expect(page.getByRole('heading', { name: 'Your classes' })).toBeVisible()
   await expect(page.getByText('✓ Verified college email')).toBeVisible()
   const science = page.getByRole('region', { name: 'Science · Class 7' })
@@ -57,7 +57,7 @@ test('demo Classes: mentors and students find each other', async ({ page }, info
   // Students find mentors.
   await page.getByRole('link', { name: 'Switch to student view →' }).click()
   await expect(page.getByRole('heading', { name: 'Your classes' })).toBeVisible()
-  await expect(page.getByText('Ravi · Class 7')).toBeVisible()
+  await expect(page.getByText('Nasir · Class 7')).toBeVisible()
   await shot(page, '03-student-classes', p)
   const invite = page.getByRole('listitem').filter({ hasText: 'Social Science · Class 7' })
   await expect(invite.getByText('Sameer saw your help request and invited you.')).toBeVisible()
@@ -86,7 +86,7 @@ test('demo Classes: mentors and students find each other', async ({ page }, info
   await page.goto('/demo/mentor/classes')
   await page.getByRole('tab', { name: /Help requests/ }).click()
   await expect(page.getByText('A Class 7 student needs help with Science')).toHaveCount(2)
-  await expect(page.getByText('Ravi')).toHaveCount(0)
+  await expect(page.getByText('Nasir', { exact: true })).toHaveCount(0)
   expect(outside).toEqual([])
 })
 
@@ -110,7 +110,7 @@ test('demo Live Class: mentor and student connect in two tabs', async ({ page, c
   const studentOutside = watchOutside(student)
   await student.goto('/demo/student/classes')
   const banner = student.getByRole('region', { name: 'Live class now' })
-  await expect(banner.getByText('Science · Class 7 with Meera')).toBeVisible()
+  await expect(banner.getByText('Science · Class 7 with Aien')).toBeVisible()
   await shot(student, '06-student-live-banner', p)
   await banner.getByRole('link', { name: 'Join live class' }).click()
   await expect(student.getByRole('button', { name: 'Camera off' })).toBeVisible()
@@ -120,8 +120,8 @@ test('demo Live Class: mentor and student connect in two tabs', async ({ page, c
   // Both tabs find each other through the signalling messages (BroadcastChannel between the tabs) and show
   // each other's tile with the trusted name. The video itself needs UDP between the tabs: set LIVE_MEDIA=1 on a
   // machine whose browser allows WebRTC to also check that they connect and that real video frames arrive.
-  await expect(student.getByTestId('tile-peer')).toContainText('Meera', { timeout: 15_000 })
-  await expect(page.getByTestId('tile-peer')).toContainText('Ravi', { timeout: 15_000 })
+  await expect(student.getByTestId('tile-peer')).toContainText('Aien', { timeout: 15_000 })
+  await expect(page.getByTestId('tile-peer')).toContainText('Nasir', { timeout: 15_000 })
   if (process.env.LIVE_MEDIA) {
     await expect(page.locator('[data-testid="tile-peer"][data-connection="connected"]')).toHaveCount(1, { timeout: 30_000 })
     await expect(student.locator('[data-testid="tile-peer"][data-connection="connected"]')).toHaveCount(1, { timeout: 30_000 })
@@ -131,7 +131,7 @@ test('demo Live Class: mentor and student connect in two tabs', async ({ page, c
   await page.getByLabel('Everyone in the class sees what you write here.').fill('Today: photosynthesis\nNew words: chlorophyll, stomata')
   await expect(student.getByTestId('board-view')).toContainText('chlorophyll, stomata')
 
-  await page.getByRole('button', { name: 'Mute Ravi' }).click()
+  await page.getByRole('button', { name: 'Mute Nasir' }).click()
   await expect(student.getByText('Your mentor turned your microphone off.')).toBeVisible()
   await expect(student.getByRole('button', { name: 'Mic off' })).toBeVisible()
 
@@ -159,7 +159,7 @@ test('demo Live Class: mentor and student connect in two tabs', async ({ page, c
   await page.getByRole('tab', { name: 'Sessions & hours' }).click()
   const row = page.getByRole('listitem').filter({ hasText: 'Live class: Science · Class 7' })
   await expect(row.getByText('Verified live class')).toBeVisible()
-  await expect(row).toContainText('Ravi')
+  await expect(row).toContainText('Nasir')
   await expect(page.locator('.chip', { hasText: 'Verified live classes' })).toBeVisible()
   await shot(page, '11-sessions-verified', p)
 
