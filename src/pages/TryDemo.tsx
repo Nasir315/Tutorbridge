@@ -38,9 +38,9 @@ function AccountBar({ person, page }: { person: DemoPerson; page: 'home' | 'clas
           {page === 'home' ? (
             <Link to={`${home}/classes`} className="btn btn-small">Classes &amp; Live Classes</Link>
           ) : (
-            <Link to={home} className="text-sm font-extrabold underline">{person.role === 'student' ? '← Quizzes' : '← Students & sessions'}</Link>
+            <Link to={home} className="inline-flex min-h-11 items-center text-sm font-extrabold underline">{person.role === 'student' ? '← Quizzes' : '← Students & sessions'}</Link>
           )}
-          <button type="button" className="text-sm font-extrabold underline" onClick={async () => { await logOutDemoAccount(); forgetDemoAccount() }}>Log out</button>
+          <button type="button" className="inline-flex min-h-11 items-center text-sm font-extrabold underline" onClick={async () => { await logOutDemoAccount(); forgetDemoAccount() }}>Log out</button>
         </div>
       </div>
       <p className="text-sm font-semibold text-muted" data-testid="demo-expiry">
@@ -52,7 +52,7 @@ function AccountBar({ person, page }: { person: DemoPerson; page: 'home' | 'clas
             <button type="button" className="font-extrabold text-ink underline" onClick={() => setConfirming(false)}>No</button>
           </span>
         ) : (
-          <button type="button" className="font-extrabold text-ink underline" onClick={() => setConfirming(true)}>Delete my demo data now</button>
+          <button type="button" className="inline-block py-2 font-extrabold text-ink underline" onClick={() => setConfirming(true)}>Delete my demo data now</button>
         )}
       </p>
     </div>

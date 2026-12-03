@@ -19,9 +19,9 @@ export function DemoBar({ active, page = 'home' }: { active: 'student' | 'mentor
         {page === 'home' ? (
           <Link to={`/demo/${active}/classes`} className="btn btn-small">Classes &amp; Live Classes</Link>
         ) : (
-          <Link to={`/demo/${active}`} className="text-sm font-extrabold underline">{active === 'student' ? '← Quizzes' : '← Students & sessions'}</Link>
+          <Link to={`/demo/${active}`} className="inline-flex min-h-11 items-center text-sm font-extrabold underline">{active === 'student' ? '← Quizzes' : '← Students & sessions'}</Link>
         )}
-        <Link to={page === 'home' ? `/demo/${other}` : `/demo/${other}/classes`} className="text-sm font-extrabold underline">
+        <Link to={page === 'home' ? `/demo/${other}` : `/demo/${other}/classes`} className="inline-flex min-h-11 items-center text-sm font-extrabold underline">
           {active === 'student' ? 'Switch to mentor view →' : 'Switch to student view →'}
         </Link>
       </div>
