@@ -1,47 +1,19 @@
-/**
- * Runs the real migration in PGlite (Postgres compiled to WebAssembly) with a small stand-in
- * for Supabase's auth schema, then checks the row level security rules as each kind of user.
- * This is not a full Supabase stack: Auth and Edge Functions are not exercised here.
- */
-import { PGlite } from '@electric-sql/pglite'
-import { readFileSync } from 'node:fs'
+import type { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { actor, freshDb } from './helpers/db'
 
-const MIGRATION = readFileSync(new URL('../supabase/migrations/20261203160000_simple_schema.sql', import.meta.url), 'utf8')
 const MEERA = '11111111-1111-4111-8111-111111111111'
 const ROHAN = '22222222-2222-4222-8222-222222222222'
 const RAVI = '33333333-3333-4333-8333-333333333333'
 const ASHA = '44444444-4444-4444-8444-444444444444'
 
 let db: PGlite
-
-async function as<T>(user: string | null, role: 'mentor' | 'student' | null, sql: string, params: unknown[] = []): Promise<T[]> {
-  const claims = user ? JSON.stringify({ sub: user, role: 'authenticated', app_metadata: role === 'student' ? { role: 'student' } : {} }) : ''
-  return db.transaction(async (tx) => {
-    await tx.query(`select set_config('request.jwt.claims', $1, true)`, [claims])
-    await tx.exec(user ? 'set local role authenticated' : 'set local role anon')
-    const result = await tx.query<T>(sql, params)
-    return result.rows
-  })
-}
-
-async function fails(user: string, role: 'mentor' | 'student', sql: string, params: unknown[] = []) {
-  await expect(as(user, role, sql, params)).rejects.toThrow()
-}
+let as: ReturnType<typeof actor>['as']
+let fails: ReturnType<typeof actor>['fails']
 
 beforeAll(async () => {
-  db = new PGlite()
-  await db.exec(`
-    create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
-    create schema auth;
-    create table auth.users (id uuid primary key);
-    create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
-    create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt() ->> 'sub')::uuid $$;
-    grant usage on schema auth, public to anon, authenticated;
-    alter default privileges in schema public grant all on tables to anon, authenticated;
-    alter default privileges in schema public grant all on functions to anon, authenticated;
-  `)
-  await db.exec(MIGRATION)
+  db = await freshDb()
+  ;({ as, fails } = actor(db))
   await db.exec(`
     insert into auth.users values ('${MEERA}'), ('${ROHAN}'), ('${RAVI}'), ('${ASHA}');
     insert into public.mentors (id, name) values ('${MEERA}', 'Meera'), ('${ROHAN}', 'Rohan');
