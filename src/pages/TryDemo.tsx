@@ -114,7 +114,7 @@ export function TryNew({ role }: { role: 'student' | 'mentor' }) {
     event.preventDefault()
     setError('')
     const name = firstName.trim()
-    if (!/^[\p{L}][\p{L} .'-]{0,29}$/u.test(name)) return setError('Write a first name, up to 30 letters.')
+    if (!/^[\p{L}][\p{L} .'-]{0,18}[\p{L}.]$/u.test(name)) return setError('Type a first name or nickname, 2 to 20 letters.')
     const code = classCode.trim().toUpperCase()
     if (code && !/^[A-Z2-9]{6}$/.test(code)) return setError('A class code has 6 letters and numbers. Leave it empty if you do not have one.')
     setBusy(true)
@@ -139,7 +139,7 @@ export function TryNew({ role }: { role: 'student' | 'mentor' }) {
       </p>
       <form className="box mt-6 flex flex-col gap-3 p-5" onSubmit={submit}>
         <label className="label" htmlFor="try-name">First name</label>
-        <input id="try-name" className="field" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={30} autoComplete="given-name" />
+        <input id="try-name" className="field" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={20} autoComplete="given-name" />
         {role === 'student' && (
           <>
             <label className="label" htmlFor="try-class">Class</label>
